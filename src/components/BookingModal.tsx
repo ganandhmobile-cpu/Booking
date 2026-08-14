@@ -217,33 +217,36 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         </div>
 
         {/* Multi-step progress bar */}
-        <div className="grid grid-cols-3 bg-[#2D2D22] text-xs border-b border-[#3D3D30]">
+        <div className="grid grid-cols-3 bg-[#2D2D22] text-[11px] sm:text-xs border-b border-[#3D3D30]">
           <button
             onClick={() => setCurrentStep(1)}
-            className={`py-2.5 px-4 font-semibold text-center transition-colors flex items-center justify-center gap-2 ${
+            className={`py-2 px-1.5 sm:py-2.5 sm:px-4 font-semibold text-center transition-colors flex items-center justify-center gap-1.5 sm:gap-2 ${
               currentStep === 1 ? 'bg-[#5A5A40] text-[#FAF9F6]' : 'text-[#E5E2D9]/70 hover:text-white'
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-[#2D2D22]/60 flex items-center justify-center text-[10px] font-bold">1</span>
-            <span>Room & Add-ons</span>
+            <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#2D2D22]/60 flex items-center justify-center text-[9px] sm:text-[10px] font-bold">1</span>
+            <span className="hidden sm:inline">Room & Add-ons</span>
+            <span className="sm:hidden">Room</span>
           </button>
           <button
             onClick={() => setCurrentStep(2)}
-            className={`py-2.5 px-4 font-semibold text-center transition-colors flex items-center justify-center gap-2 ${
+            className={`py-2 px-1.5 sm:py-2.5 sm:px-4 font-semibold text-center transition-colors flex items-center justify-center gap-1.5 sm:gap-2 ${
               currentStep === 2 ? 'bg-[#5A5A40] text-[#FAF9F6]' : 'text-[#E5E2D9]/70 hover:text-white'
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-[#2D2D22]/60 flex items-center justify-center text-[10px] font-bold">2</span>
-            <span>Guest Information</span>
+            <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#2D2D22]/60 flex items-center justify-center text-[9px] sm:text-[10px] font-bold">2</span>
+            <span className="hidden sm:inline">Guest Details</span>
+            <span className="sm:hidden">Guest</span>
           </button>
           <button
             onClick={() => setCurrentStep(3)}
-            className={`py-2.5 px-4 font-semibold text-center transition-colors flex items-center justify-center gap-2 ${
+            className={`py-2 px-1.5 sm:py-2.5 sm:px-4 font-semibold text-center transition-colors flex items-center justify-center gap-1.5 sm:gap-2 ${
               currentStep === 3 ? 'bg-[#5A5A40] text-[#FAF9F6]' : 'text-[#E5E2D9]/70 hover:text-white'
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-[#2D2D22]/60 flex items-center justify-center text-[10px] font-bold">3</span>
-            <span>Payment & Confirmation</span>
+            <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#2D2D22]/60 flex items-center justify-center text-[9px] sm:text-[10px] font-bold">3</span>
+            <span className="hidden sm:inline">Payment & Confirm</span>
+            <span className="sm:hidden">Pay</span>
           </button>
         </div>
 

@@ -304,22 +304,23 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
           </div>
 
           {/* Calendar Day Grid */}
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-6">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-6">
             {/* Weekday headers */}
             {weekDays.map((day, idx) => (
               <div 
                 key={day} 
-                className={`text-center py-2 text-xs font-bold uppercase tracking-wider ${
+                className={`text-center py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold uppercase tracking-wider ${
                   idx === 0 || idx === 6 ? 'text-[#D4A373]' : 'text-[#7A7A72]'
                 }`}
               >
-                {day}
+                <span className="hidden sm:inline">{day}</span>
+                <span className="sm:hidden">{day.slice(0, 2)}</span>
               </div>
             ))}
 
             {/* Empty padding cells for first week */}
             {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-              <div key={`blank-${i}`} className="min-h-[78px] sm:min-h-[92px] rounded-xl bg-[#FAF9F6]/40 border border-dashed border-[#E5E2D9]/60"></div>
+              <div key={`blank-${i}`} className="min-h-[64px] sm:min-h-[92px] rounded-xl bg-[#FAF9F6]/40 border border-dashed border-[#E5E2D9]/60"></div>
             ))}
 
             {/* Actual Day Cells */}
@@ -336,7 +337,7 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
                   key={dayData.date}
                   onClick={() => !isPast && handleDateClick(dayData.date, dayData.isAvailable)}
                   onMouseEnter={() => setHoverDate(dayData.date)}
-                  className={`relative min-h-[82px] sm:min-h-[96px] p-2 rounded-xl border transition-all flex flex-col justify-between select-none ${
+                  className={`relative min-h-[68px] sm:min-h-[96px] p-1 sm:p-2 rounded-xl border transition-all flex flex-col justify-between select-none ${
                     isPast
                       ? 'bg-gray-50/70 border-gray-200 opacity-40 cursor-not-allowed'
                       : !dayData.isAvailable
@@ -350,7 +351,7 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
                 >
                   {/* Top: Day number & Badge */}
                   <div className="flex items-start justify-between">
-                    <span className={`text-xs sm:text-sm font-bold ${
+                    <span className={`text-[11px] sm:text-sm font-bold ${
                       isSelectedCheckIn || isSelectedCheckOut 
                         ? 'text-white' 
                         : (dayData.dayOfWeek === 0 || dayData.dayOfWeek === 6 ? 'text-[#D4A373]' : 'text-[#2D2D2A]')
@@ -360,54 +361,54 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
 
                     {/* Tag / Availability Chip */}
                     {dayData.peakTag && !isSelectedCheckIn && !isSelectedCheckOut && (
-                      <span className="hidden sm:inline-block text-[9px] font-bold px-1.5 py-0.2 rounded bg-[#D4A373]/15 text-[#8C5D30] border border-[#D4A373]/30">
-                        {dayData.peakTag === 'Weekend Special' ? 'Weekend' : 'Fest'}
+                      <span className="hidden md:inline-block text-[8px] sm:text-[9px] font-bold px-1 py-0.2 rounded bg-[#D4A373]/15 text-[#8C5D30] border border-[#D4A373]/30">
+                        {dayData.peakTag === 'Weekend Special' ? 'Wknd' : 'Fest'}
                       </span>
                     )}
 
                     {isSelectedCheckIn && (
-                      <span className="text-[9px] font-bold uppercase bg-white/20 px-1 rounded text-white">
-                        Check-in
+                      <span className="text-[8px] sm:text-[9px] font-bold uppercase bg-white/20 px-1 rounded text-white">
+                        In
                       </span>
                     )}
                     {isSelectedCheckOut && (
-                      <span className="text-[9px] font-bold uppercase bg-white/20 px-1 rounded text-white">
-                        Check-out
+                      <span className="text-[8px] sm:text-[9px] font-bold uppercase bg-white/20 px-1 rounded text-white">
+                        Out
                       </span>
                     )}
                   </div>
 
                   {/* Middle: Live Tariff Per Night */}
-                  <div className="my-1">
+                  <div className="my-0.5 sm:my-1">
                     {dayData.isAvailable ? (
                       <div className="flex flex-col">
-                        <span className={`text-xs sm:text-sm font-bold tracking-tight ${
+                        <span className={`text-[10px] sm:text-xs md:text-sm font-bold tracking-tight leading-tight ${
                           isSelectedCheckIn || isSelectedCheckOut ? 'text-white' : 'text-[#5A5A40]'
                         }`}>
                           {formatCurrency(dayData.lowestRate, currency)}
                         </span>
-                        <span className={`text-[9px] hidden sm:block ${
+                        <span className={`text-[8px] sm:text-[9px] hidden sm:block ${
                           isSelectedCheckIn || isSelectedCheckOut ? 'text-white/80' : 'text-[#7A7A72]'
                         }`}>
                           per night
                         </span>
                       </div>
                     ) : (
-                      <span className="text-[11px] font-bold text-red-600">
+                      <span className="text-[9px] sm:text-[11px] font-bold text-red-600">
                         Sold Out
                       </span>
                     )}
                   </div>
 
                   {/* Bottom: Available room units indicator */}
-                  <div className="pt-1 border-t border-black/5 flex items-center justify-between text-[10px]">
+                  <div className="pt-0.5 sm:pt-1 border-t border-black/5 flex items-center justify-between text-[9px] sm:text-[10px]">
                     {dayData.isAvailable ? (
-                      <span className={`font-medium ${
+                      <span className={`font-medium truncate ${
                         isSelectedCheckIn || isSelectedCheckOut 
                           ? 'text-white/90' 
                           : (dayData.availableRooms <= 3 ? 'text-amber-600 font-bold' : 'text-[#7A7A72]')
                       }`}>
-                        {dayData.availableRooms <= 3 ? `Only ${dayData.availableRooms} left` : `${dayData.availableRooms} rooms`}
+                        {dayData.availableRooms <= 3 ? `${dayData.availableRooms} left` : `${dayData.availableRooms} left`}
                       </span>
                     ) : (
                       <span className="text-red-500 font-medium">0 left</span>

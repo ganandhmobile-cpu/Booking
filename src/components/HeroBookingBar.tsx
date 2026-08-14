@@ -186,11 +186,11 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
           </div>
 
           {/* Core Booking Fields Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
             {/* Check-In & Check-Out Date Trigger */}
             <div 
               onClick={onOpenCalendarModal}
-              className="md:col-span-4 bg-[#FAF9F6] hover:bg-[#F5F2ED] border border-[#E5E2D9] hover:border-[#5A5A40] p-3 rounded-xl cursor-pointer transition-all group"
+              className="sm:col-span-1 lg:col-span-4 bg-[#FAF9F6] hover:bg-[#F5F2ED] border border-[#E5E2D9] hover:border-[#5A5A40] p-3 rounded-xl cursor-pointer transition-all group"
             >
               <div className="flex items-center justify-between text-xs text-[#7A7A72] mb-1">
                 <span className="font-bold uppercase tracking-wider text-[11px] text-[#5A5A40]">Check-In / Check-Out</span>
@@ -200,7 +200,7 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
               </div>
               <div className="flex items-center gap-2 text-[#2D2D2A]">
                 <CalendarIcon className="w-5 h-5 text-[#5A5A40] shrink-0 group-hover:scale-105 transition-transform" />
-                <div className="flex items-center gap-2 font-semibold text-sm sm:text-base">
+                <div className="flex items-center gap-2 font-semibold text-xs sm:text-sm lg:text-base">
                   <span className="text-[#2D2D2A]">
                     {new Date(searchParams.checkIn).toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' })}
                   </span>
@@ -213,7 +213,7 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
             </div>
 
             {/* Guests & Room Configuration Dropdown */}
-            <div className="md:col-span-3 relative">
+            <div className="sm:col-span-1 lg:col-span-3 relative">
               <div 
                 onClick={() => setGuestDropdownOpen(!guestDropdownOpen)}
                 className="bg-[#FAF9F6] hover:bg-[#F5F2ED] border border-[#E5E2D9] hover:border-[#5A5A40] p-3 rounded-xl cursor-pointer transition-all group"
@@ -223,8 +223,8 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
                 </div>
                 <div className="flex items-center gap-2 text-[#2D2D2A]">
                   <Users className="w-5 h-5 text-[#5A5A40] shrink-0 group-hover:scale-105 transition-transform" />
-                  <span className="text-sm font-semibold text-[#2D2D2A] truncate">
-                    {searchParams.adults} Adults, {searchParams.children} Children • {searchParams.rooms} Room
+                  <span className="text-xs sm:text-sm font-semibold text-[#2D2D2A] truncate">
+                    {searchParams.adults}A, {searchParams.children}C • {searchParams.rooms} Rm
                   </span>
                 </div>
               </div>
@@ -315,7 +315,7 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
             </div>
 
             {/* Promo Code Input */}
-            <div className="md:col-span-3 bg-[#FAF9F6] border border-[#E5E2D9] p-2.5 rounded-xl">
+            <div className="sm:col-span-1 lg:col-span-3 bg-[#FAF9F6] border border-[#E5E2D9] p-2.5 rounded-xl">
               <div className="flex items-center justify-between text-xs text-[#7A7A72] mb-1">
                 <span className="font-bold uppercase tracking-wider text-[11px] text-[#5A5A40]">Special Promo Code</span>
                 {appliedPromo && (
@@ -346,11 +346,11 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
             </div>
 
             {/* Search Availability Button */}
-            <div className="md:col-span-2">
+            <div className="sm:col-span-1 lg:col-span-2">
               <button
                 onClick={onSearchRooms}
                 disabled={loading}
-                className="w-full h-full min-h-[56px] flex items-center justify-center gap-2 px-4 py-3 bg-[#D4A373] hover:bg-[#C39262] text-white font-bold text-sm sm:text-base rounded-xl shadow-md transition-all transform hover:-translate-y-0.5 active:translate-y-0"
+                className="w-full h-full min-h-[48px] sm:min-h-[56px] flex items-center justify-center gap-2 px-4 py-3 bg-[#D4A373] hover:bg-[#C39262] text-white font-bold text-sm sm:text-base rounded-xl shadow-md transition-all transform hover:-translate-y-0.5 active:translate-y-0"
               >
                 <Search className="w-5 h-5 text-white" />
                 <span>{loading ? 'Checking...' : 'Check Rates'}</span>
