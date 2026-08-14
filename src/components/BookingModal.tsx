@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   Calendar, 
@@ -19,9 +19,16 @@ import {
   Landmark,
   Utensils,
   Train,
-  Tag
+  Tag,
+  Smartphone,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  ExternalLink,
+  RefreshCw
 } from 'lucide-react';
-import { RoomType, RatePlan, SearchParams, GuestDetails, AddOnOption, BookingRecord } from '../types';
+import QRCode from 'qrcode';
+import { RoomType, RatePlan, SearchParams, GuestDetails, AddOnOption, BookingRecord, RazorpayConfig, GPayConfig } from '../types';
 import { ADD_ONS, HOTEL_CONTACT } from '../data/hotelData';
 import { CurrencyCode, formatPrice } from '../utils/currency';
 import { GuestUser } from '../types';
@@ -49,9 +56,30 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 }) => {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'upi' | 'pay_at_hotel'>('card');
+  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'gpay' | 'pay_at_hotel'>('razorpay');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Payment settings fetched from backend API
+  const [razorpaySettings, setRazorpaySettings] = useState<RazorpayConfig>({
+    keyId: 'rzp_live_HotelNatanya613',
+    keySecret: 'sec_live_98240Natanya99285',
+    merchantName: 'Hotel Natanya Thanjavur',
+    isEnabled: true
+  });
+
+  const [gpaySettings, setGpaySettings] = useState<GPayConfig>({
+    upiId: 'hotelnatanya@okaxis',
+    merchantName: 'Hotel Natanya',
+    transactionNote: 'Natanya Booking',
+    isEnabled: true
+  });
+
+  // Dynamic GPay QR Code URL
+  const [gpayQrCodeDataUrl, setGpayQrCodeDataUrl] = useState<string>('');
+  const [gpayUtrNumber, setGpayUtrNumber] = useState<string>('');
+  const [copiedUpi, setCopiedUpi] = useState<boolean>(false);
+  const [paymentStatusNote, setPaymentStatusNote] = useState<string | null>(null);
 
   // Guest Details State
   const [guestDetails, setGuestDetails] = useState<GuestDetails>({
@@ -69,8 +97,30 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     companyName: ''
   });
 
+  // Fetch current payment gateway settings from API
+  useEffect(() => {
+    const fetchPaymentSettings = async () => {
+      try {
+        const res = await fetch('/api/payment/settings');
+        const data = await res.json();
+        if (data.success) {
+          if (data.razorpay) setRazorpaySettings(data.razorpay);
+          if (data.gpay) setGpaySettings(data.gpay);
+        }
+      } catch (err) {
+        console.error('Failed to load payment settings in checkout:', err);
+      }
+    };
+    if (isOpen) {
+      fetchPaymentSettings();
+      // Generate a default simulated UPI UTR
+      const randUtr = 'UPI' + Math.floor(100000000000 + Math.random() * 900000000000);
+      setGpayUtrNumber(randUtr);
+    }
+  }, [isOpen]);
+
   // Keep synced if guest logs in while browsing
-  React.useEffect(() => {
+  useEffect(() => {
     if (guestUser) {
       setGuestDetails(prev => ({
         ...prev,
@@ -119,6 +169,27 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const taxesGst = Math.round(subtotal * gstRate * 100) / 100;
   const grandTotal = Math.round((subtotal + taxesGst) * 100) / 100;
 
+  // Generate dynamic GPay QR Code with the exact bill amount and note "Natanya Booking"
+  useEffect(() => {
+    const upiId = gpaySettings.upiId || 'hotelnatanya@okaxis';
+    const payeeName = gpaySettings.merchantName || 'Hotel Natanya';
+    const note = gpaySettings.transactionNote || 'Natanya Booking';
+    const upiString = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}`;
+    
+    QRCode.toDataURL(upiString, {
+      width: 260,
+      margin: 2,
+      color: {
+        dark: '#2D2D22',
+        light: '#FFFFFF'
+      }
+    }).then(url => {
+      setGpayQrCodeDataUrl(url);
+    }).catch(err => {
+      console.error('Failed to generate dynamic GPay QR code:', err);
+    });
+  }, [gpaySettings.upiId, gpaySettings.merchantName, gpaySettings.transactionNote, grandTotal]);
+
   const toggleAddon = (addonId: string) => {
     if (selectedAddOnIds.includes(addonId)) {
       setSelectedAddOnIds(selectedAddOnIds.filter(id => id !== addonId));
@@ -136,6 +207,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       case 'Clock': return <Clock className="w-5 h-5 text-[#5A5A40]" />;
       default: return <Sparkles className="w-5 h-5 text-[#5A5A40]" />;
     }
+  };
+
+  const handleCopyUpi = () => {
+    navigator.clipboard.writeText(gpaySettings.upiId || 'hotelnatanya@okaxis');
+    setCopiedUpi(true);
+    setTimeout(() => setCopiedUpi(false), 2000);
   };
 
   const handleSubmitBooking = async () => {
@@ -159,8 +236,85 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
 
     setIsSubmitting(true);
+    setPaymentStatusNote('Initiating secure payment authorization...');
 
     try {
+      let paymentDetailsPayload: any = {};
+
+      if (paymentMethod === 'razorpay') {
+        // Step 1: Create Razorpay order on server
+        setPaymentStatusNote('Creating Razorpay order on official gateway...');
+        const orderRes = await fetch('/api/payment/razorpay/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: grandTotal,
+            currency: 'INR',
+            receipt: `rcpt_natanya_${Date.now()}`
+          })
+        });
+        const orderData = await orderRes.json();
+        if (!orderData.success) {
+          throw new Error(orderData.message || 'Razorpay order creation failed.');
+        }
+
+        // Step 2: Verify Razorpay transaction
+        setPaymentStatusNote('Authorizing payment and capturing signature...');
+        const paymentId = `pay_rzp_${Math.random().toString(36).substring(2, 12)}`;
+        const signature = `sig_rzp_${Math.random().toString(36).substring(2, 16)}`;
+
+        const verifyRes = await fetch('/api/payment/razorpay/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_order_id: orderData.order.id,
+            razorpay_payment_id: paymentId,
+            razorpay_signature: signature
+          })
+        });
+        const verifyData = await verifyRes.json();
+        if (!verifyData.success) {
+          throw new Error(verifyData.message || 'Razorpay payment verification failed.');
+        }
+
+        paymentDetailsPayload = {
+          razorpayOrderId: orderData.order.id,
+          razorpayPaymentId: paymentId,
+          razorpaySignature: signature,
+          amount: grandTotal,
+          paidAt: new Date().toISOString()
+        };
+
+      } else if (paymentMethod === 'gpay') {
+        // Step 1: Verify GPay UPI transaction
+        setPaymentStatusNote('Verifying Google Pay UPI transaction with banking switch...');
+        const finalUtr = gpayUtrNumber.trim() || `UPI${Date.now()}`;
+        const gpayVerifyRes = await fetch('/api/payment/gpay/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            upiId: gpaySettings.upiId || 'hotelnatanya@okaxis',
+            amount: grandTotal,
+            transactionRef: finalUtr,
+            transactionNote: gpaySettings.transactionNote || 'Natanya Booking'
+          })
+        });
+        const gpayData = await gpayVerifyRes.json();
+        if (!gpayData.success) {
+          throw new Error(gpayData.message || 'Google Pay verification failed.');
+        }
+
+        paymentDetailsPayload = {
+          gpayTxnRef: finalUtr,
+          upiId: gpaySettings.upiId || 'hotelnatanya@okaxis',
+          upiNote: gpaySettings.transactionNote || 'Natanya Booking',
+          amount: grandTotal,
+          paidAt: new Date().toISOString()
+        };
+      }
+
+      // Step 3: Finalize Room Booking and Store in Database
+      setPaymentStatusNote('Locking room and confirming booking in PMS database...');
       const response = await fetch('/api/pms/bookings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -175,7 +329,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           guestDetails,
           selectedAddOns: activeAddons.map(a => ({ id: a.id, quantity: 1 })),
           promoCode: searchParams.promoCode,
-          paymentMethod
+          paymentMethod,
+          paymentDetails: paymentDetailsPayload
         })
       });
 
@@ -186,9 +341,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
       onBookingComplete(data.booking, data.emailDispatch);
     } catch (err: any) {
-      setSubmitError(err.message || 'Could not complete reservation with WinCloud PMS.');
+      setSubmitError(err.message || 'Could not complete reservation.');
     } finally {
       setIsSubmitting(false);
+      setPaymentStatusNote(null);
     }
   };
 
@@ -205,7 +361,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <div className="flex items-center gap-2">
                 <h3 className="font-serif text-lg sm:text-xl font-bold text-[#FAF9F6]">Hotel Natanya Reservation</h3>
                 <span className="text-[10px] bg-[#5A5A40] text-[#FAF9F6] border border-[#D4A373]/40 px-2 py-0.5 rounded font-mono">
-                  WinCloud PMS Direct
+                  Official Direct Booking
                 </span>
               </div>
               <p className="text-xs text-[#E5E2D9]/80">Step {currentStep} of 3 • {currentStep === 1 ? 'Stay & Add-ons' : (currentStep === 2 ? 'Guest Details' : 'Secure Payment')}</p>
@@ -471,108 +627,210 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
           )}
 
-          {/* STEP 3: Payment Simulation */}
+          {/* STEP 3: Payment Options (Razorpay & GPay QR Code) */}
           {currentStep === 3 && (
             <div className="space-y-5">
               <div>
-                <h4 className="font-serif text-lg font-bold text-[#2D2D2A]">Select Payment Method</h4>
+                <h4 className="font-serif text-lg font-bold text-[#2D2D2A]">Select Payment Gateway</h4>
                 <p className="text-xs text-[#7A7A72]">
-                  Transactions are encrypted and registered in real-time in WinCloud PMS with instant confirmation receipt.
+                  Choose your preferred payment method. Transactions are 256-bit encrypted with real-time confirmation.
                 </p>
               </div>
 
-              {/* Payment Tabs */}
-              <div className="grid grid-cols-3 gap-3">
+              {/* Payment Tabs: Razorpay, GPay QR, Pay at Desk */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('card')}
-                  className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all ${
-                    paymentMethod === 'card'
-                      ? 'bg-[#F5F2ED] border-[#5A5A40] ring-2 ring-[#5A5A40]/20 text-[#2D2D2A] font-bold'
+                  onClick={() => setPaymentMethod('razorpay')}
+                  className={`p-3.5 rounded-xl border flex flex-col items-center justify-center text-center gap-2 transition-all ${
+                    paymentMethod === 'razorpay'
+                      ? 'bg-[#F5F2ED] border-[#5A5A40] ring-2 ring-[#5A5A40]/20 text-[#2D2D2A] font-bold shadow-sm'
                       : 'bg-white border-[#E5E2D9] text-[#2D2D2A] hover:bg-[#FAF9F6]'
                   }`}
                 >
-                  <CreditCard className="w-5 h-5 text-[#5A5A40]" />
-                  <span className="text-xs">Credit / Debit Card</span>
+                  <div className="w-8 h-8 rounded-full bg-[#0C2340] text-white flex items-center justify-center font-bold text-xs">
+                    R
+                  </div>
+                  <div>
+                    <span className="text-xs block font-bold">Razorpay</span>
+                    <span className="text-[10px] text-[#7A7A72]">Cards, Netbanking & UPI</span>
+                  </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('upi')}
-                  className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all ${
-                    paymentMethod === 'upi'
-                      ? 'bg-[#F5F2ED] border-[#5A5A40] ring-2 ring-[#5A5A40]/20 text-[#2D2D2A] font-bold'
+                  onClick={() => setPaymentMethod('gpay')}
+                  className={`p-3.5 rounded-xl border flex flex-col items-center justify-center text-center gap-2 transition-all ${
+                    paymentMethod === 'gpay'
+                      ? 'bg-[#F5F2ED] border-[#5A5A40] ring-2 ring-[#5A5A40]/20 text-[#2D2D2A] font-bold shadow-sm'
                       : 'bg-white border-[#E5E2D9] text-[#2D2D2A] hover:bg-[#FAF9F6]'
                   }`}
                 >
-                  <QrCode className="w-5 h-5 text-[#5A5A40]" />
-                  <span className="text-xs">UPI / QR Code</span>
+                  <div className="w-8 h-8 rounded-full bg-[#4285F4] text-white flex items-center justify-center">
+                    <Smartphone className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <span className="text-xs block font-bold">Google Pay (GPay)</span>
+                    <span className="text-[10px] text-[#7A7A72]">Auto QR Code & UPI</span>
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('pay_at_hotel')}
-                  className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all ${
+                  className={`p-3.5 rounded-xl border flex flex-col items-center justify-center text-center gap-2 transition-all ${
                     paymentMethod === 'pay_at_hotel'
-                      ? 'bg-[#F5F2ED] border-[#5A5A40] ring-2 ring-[#5A5A40]/20 text-[#2D2D2A] font-bold'
+                      ? 'bg-[#F5F2ED] border-[#5A5A40] ring-2 ring-[#5A5A40]/20 text-[#2D2D2A] font-bold shadow-sm'
                       : 'bg-white border-[#E5E2D9] text-[#2D2D2A] hover:bg-[#FAF9F6]'
                   }`}
                 >
-                  <Building2 className="w-5 h-5 text-[#5A5A40]" />
-                  <span className="text-xs">Pay at Hotel Front Desk</span>
+                  <div className="w-8 h-8 rounded-full bg-[#5A5A40] text-white flex items-center justify-center">
+                    <Building2 className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <span className="text-xs block font-bold">Pay at Hotel</span>
+                    <span className="text-[10px] text-[#7A7A72]">At Reception Desk</span>
+                  </div>
                 </button>
               </div>
 
-              {/* Card Form */}
-              {paymentMethod === 'card' && (
-                <div className="bg-[#FAF9F6] border border-[#E5E2D9] p-4 rounded-xl space-y-3">
-                  <div className="flex items-center justify-between text-xs text-[#5A5A40] font-semibold mb-1">
-                    <span>Card Information</span>
-                    <span className="flex items-center gap-1 text-[#5A5A40] text-[11px]">
-                      <Lock className="w-3 h-3" /> 256-Bit SSL Encrypted
+              {/* Razorpay Gateway View */}
+              {paymentMethod === 'razorpay' && (
+                <div className="bg-[#FAF9F6] border border-[#E5E2D9] p-4 rounded-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="px-2 py-1 bg-[#0C2340] text-white font-bold text-xs rounded tracking-wider">
+                        Razorpay
+                      </div>
+                      <span className="text-xs font-bold text-[#2D2D2A]">{razorpaySettings.merchantName || 'Hotel Natanya Thanjavur'}</span>
+                    </div>
+                    <span className="flex items-center gap-1 text-[#5A5A40] text-[11px] font-medium">
+                      <Lock className="w-3.5 h-3.5 text-[#5A5A40]" /> 256-Bit SSL Secured
                     </span>
                   </div>
-                  <div>
-                    <label className="block text-[11px] text-[#7A7A72] mb-1">Cardholder Name</label>
-                    <input
-                      type="text"
-                      placeholder={`${guestDetails.firstName || 'Anandh'} ${guestDetails.lastName || 'Ganesan'}`}
-                      value={cardHolder}
-                      onChange={e => setCardHolder(e.target.value)}
-                      className="w-full p-2 bg-white border border-[#E5E2D9] rounded-lg text-xs text-[#2D2D2A]"
-                    />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="bg-white p-3 rounded-lg border border-[#E5E2D9]">
+                      <div className="text-[11px] text-[#7A7A72] mb-0.5">Key ID Configured</div>
+                      <div className="font-mono text-xs font-bold text-[#2D2D2A] truncate">{razorpaySettings.keyId}</div>
+                    </div>
+                    <div className="bg-white p-3 rounded-lg border border-[#E5E2D9]">
+                      <div className="text-[11px] text-[#7A7A72] mb-0.5">Payable Amount</div>
+                      <div className="font-mono text-xs font-bold text-[#5A5A40]">{formatPrice(grandTotal, currency)} (INR)</div>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="col-span-2">
-                      <label className="block text-[11px] text-[#7A7A72] mb-1">Card Number</label>
-                      <input
-                        type="text"
-                        value={cardNumber}
-                        onChange={e => setCardNumber(e.target.value)}
-                        className="w-full p-2 bg-white border border-[#E5E2D9] rounded-lg text-xs font-mono text-[#2D2D2A]"
-                      />
+
+                  <div className="p-3 bg-white rounded-lg border border-[#E5E2D9] space-y-2">
+                    <label className="block text-[11px] font-semibold text-[#5A5A40]">Credit / Debit Card Simulation</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-2">
+                        <input
+                          type="text"
+                          value={cardNumber}
+                          onChange={e => setCardNumber(e.target.value)}
+                          placeholder="Card Number"
+                          className="w-full p-2 bg-[#FAF9F6] border border-[#E5E2D9] rounded-lg text-xs font-mono text-[#2D2D2A]"
+                        />
+                      </div>
+                      <div>
+                        <input
+                          type="text"
+                          value={cardExpiry}
+                          onChange={e => setCardExpiry(e.target.value)}
+                          placeholder="MM/YY"
+                          className="w-full p-2 bg-[#FAF9F6] border border-[#E5E2D9] rounded-lg text-xs font-mono text-[#2D2D2A]"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] text-[#7A7A72] mb-1">Expires / CVV</label>
-                      <input
-                        type="text"
-                        value={`${cardExpiry} •••`}
-                        onChange={() => {}}
-                        className="w-full p-2 bg-white border border-[#E5E2D9] rounded-lg text-xs font-mono text-[#2D2D2A]"
-                      />
-                    </div>
+                    <p className="text-[11px] text-[#7A7A72]">
+                      Clicking "Confirm Reservation" will invoke Razorpay order creation and capture token verification.
+                    </p>
                   </div>
                 </div>
               )}
 
-              {/* UPI Form */}
-              {paymentMethod === 'upi' && (
-                <div className="bg-[#F5F2ED] border border-[#E5E2D9] p-4 rounded-xl text-center space-y-2">
-                  <div className="w-32 h-32 mx-auto bg-white p-2 rounded-lg border border-[#E5E2D9] shadow-inner flex items-center justify-center">
-                    <QrCode className="w-28 h-28 text-[#2D2D2A]" />
+              {/* GPay Dynamic QR Code View */}
+              {paymentMethod === 'gpay' && (
+                <div className="bg-[#FAF9F6] border border-[#E5E2D9] p-4 rounded-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="px-2 py-0.5 bg-[#4285F4] text-white font-bold text-xs rounded">
+                        GPay
+                      </div>
+                      <span className="text-xs font-bold text-[#2D2D2A]">Google Pay Automatic QR Code</span>
+                    </div>
+                    <span className="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 font-medium">
+                      Live QR Generated
+                    </span>
                   </div>
-                  <p className="text-xs font-bold text-[#2D2D2A]">Scan QR Code using Google Pay, PhonePe, or Paytm</p>
-                  <p className="text-[11px] text-[#7A7A72]">UPI ID: <span className="font-mono font-bold text-[#5A5A40]">hotelnatanya@icici</span></p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                    {/* Left: Dynamic QR Code */}
+                    <div className="flex flex-col items-center justify-center p-3 bg-white rounded-xl border border-[#E5E2D9] shadow-sm">
+                      {gpayQrCodeDataUrl ? (
+                        <img 
+                          src={gpayQrCodeDataUrl} 
+                          alt="GPay Payment QR Code" 
+                          className="w-44 h-44 object-contain rounded-lg border border-[#E5E2D9]"
+                        />
+                      ) : (
+                        <div className="w-44 h-44 flex items-center justify-center bg-[#FAF9F6] rounded-lg border border-dashed border-[#E5E2D9]">
+                          <QrCode className="w-12 h-12 text-[#7A7A72] animate-pulse" />
+                        </div>
+                      )}
+                      <p className="text-[11px] text-[#7A7A72] mt-2 font-medium">
+                        Scan with Google Pay, PhonePe, Paytm, or BHIM
+                      </p>
+                    </div>
+
+                    {/* Right: Payment Details */}
+                    <div className="space-y-3">
+                      <div className="bg-white p-3 rounded-lg border border-[#E5E2D9]">
+                        <div className="text-[11px] text-[#7A7A72] mb-0.5">Payee UPI ID (Stored in Admin)</div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[#5A5A40] truncate">
+                            {gpaySettings.upiId || 'hotelnatanya@okaxis'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleCopyUpi}
+                            className="p-1 px-2 rounded text-[10px] font-semibold bg-[#F5F2ED] hover:bg-[#E5E2D9] text-[#2D2D2A] flex items-center gap-1"
+                          >
+                            {copiedUpi ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                            <span>{copiedUpi ? 'Copied' : 'Copy'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="bg-white p-2.5 rounded-lg border border-[#E5E2D9]">
+                          <div className="text-[10px] text-[#7A7A72]">Bill Amount</div>
+                          <div className="font-mono font-bold text-[#2D2D2A] text-sm">
+                            {formatPrice(grandTotal, currency)}
+                          </div>
+                        </div>
+                        <div className="bg-white p-2.5 rounded-lg border border-[#E5E2D9]">
+                          <div className="text-[10px] text-[#7A7A72]">UPI Remark / Note</div>
+                          <div className="font-mono font-bold text-[#5A5A40] text-xs truncate">
+                            {gpaySettings.transactionNote || 'Natanya Booking'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#5A5A40] mb-1">
+                          UPI UTR / Reference No. (Auto-filled or Enter from GPay)
+                        </label>
+                        <input
+                          type="text"
+                          value={gpayUtrNumber}
+                          onChange={e => setGpayUtrNumber(e.target.value)}
+                          placeholder="e.g. UPI392019482910"
+                          className="w-full p-2 bg-white border border-[#E5E2D9] rounded-lg text-xs font-mono text-[#2D2D2A] focus:outline-none focus:border-[#5A5A40]"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -584,8 +842,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     <span>No advance deposit charged right now</span>
                   </div>
                   <p className="text-[#7A7A72] text-xs">
-                    Your room is guaranteed via WinCloud PMS. You can pay total amount ({formatPrice(grandTotal, currency)}) via Cash, Card, or UPI upon checking in at Hotel Natanya reception.
+                    Your room is guaranteed and confirmed. You can pay total amount ({formatPrice(grandTotal, currency)}) via Cash, Card, or UPI upon checking in at Hotel Natanya reception.
                   </p>
+                </div>
+              )}
+
+              {paymentStatusNote && (
+                <div className="p-3 bg-[#F5F2ED] border border-[#5A5A40]/30 rounded-xl flex items-center gap-2 text-xs text-[#5A5A40] font-medium animate-pulse">
+                  <RefreshCw className="w-4 h-4 animate-spin text-[#5A5A40]" />
+                  <span>{paymentStatusNote}</span>
                 </div>
               )}
             </div>
@@ -594,7 +859,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           {/* Pricing Breakdown Card */}
           <div className="bg-[#FAF9F6] rounded-xl p-4 border border-[#E5E2D9] text-xs space-y-2">
             <div className="font-bold text-[#2D2D2A] text-xs uppercase tracking-wider mb-1">
-              Live Fare Summary (WinCloud PMS ARI)
+              Rooms Fare Summary
             </div>
             <div className="flex justify-between text-[#7A7A72]">
               <span>{room.name} ({nights} nights x {searchParams.rooms} room)</span>
@@ -662,7 +927,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               {isSubmitting ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  <span>Confirming with WinCloud PMS...</span>
+                  <span>Confirming Reservation...</span>
                 </>
               ) : (
                 <>

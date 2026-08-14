@@ -174,8 +174,8 @@ export const BookingCalendarModal: React.FC<BookingCalendarModalProps> = ({
               <CalendarIcon className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-serif text-xl font-bold text-[#FAF9F6]">Select Dates & Real-Time Rates</h3>
-              <p className="text-xs text-[#E5E2D9]/80">Live inventory synchronized via WinCloud PMS</p>
+              <h3 className="font-serif text-xl font-bold text-[#FAF9F6]">Select Dates & Rates</h3>
+              <p className="text-xs text-[#E5E2D9]/80">Live inventory synchronized via central reservation system</p>
             </div>
           </div>
           <button

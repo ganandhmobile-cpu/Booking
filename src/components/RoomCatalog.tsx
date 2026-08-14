@@ -88,7 +88,7 @@ export const RoomCatalog: React.FC<RoomCatalogProps> = ({
             Available Rooms & Suites
           </h2>
           <p className="text-sm text-[#7A7A72] mt-1 max-w-2xl">
-            Live rates and room inventory synchronized directly with WinCloud PMS for {nights} {nights === 1 ? 'night' : 'nights'} ({searchParams.checkIn} to {searchParams.checkOut}).
+            Live rates and room inventory synchronized directly for {nights} {nights === 1 ? 'night' : 'nights'} ({searchParams.checkIn} to {searchParams.checkOut}).
           </p>
         </div>
 

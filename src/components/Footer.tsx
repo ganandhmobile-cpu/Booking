@@ -107,7 +107,7 @@ export const Footer: React.FC<FooterProps> = ({
                   className="hover:text-[#D4A373] flex items-center gap-1.5 transition-colors text-[#E5E2D9]"
                 >
                   <Calendar className="w-3.5 h-3.5 text-[#D4A373]" />
-                  <span>Real-Time Room Booking Calendar</span>
+                  <span>Room Booking & Availability Calendar</span>
                 </button>
               </li>
               <li>

@@ -114,7 +114,7 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
           {/* Subtle Heritage Crest */}
           <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#5A5A40]/40 border border-[#D4A373]/40 text-[#FAF9F6] text-xs font-semibold mb-6 shadow-inner">
             <Sparkles className="w-3.5 h-3.5 text-[#D4A373]" />
-            <span>Official WinCloud PMS Real-Time Direct Booking Portal</span>
+            <span>Official Direct Booking Portal</span>
           </div>
 
           <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-bold text-[#FAF9F6] tracking-tight leading-tight max-w-4xl mx-auto">
@@ -126,7 +126,7 @@ export const HeroBookingBar: React.FC<HeroBookingBarProps> = ({
 
           <p className="mt-4 text-base sm:text-lg text-[#E5E2D9] max-w-2xl mx-auto font-normal leading-relaxed">
             Minutes from the iconic Brihadeeswara Big Temple. Enjoy plush suites, multi-cuisine fine dining at Aura, 
-            and guaranteed best rates with instant WinCloud PMS reservation confirmation.
+            and guaranteed best rates with instant direct reservation confirmation.
           </p>
 
           {/* Quick Value Highlights */}

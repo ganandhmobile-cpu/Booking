@@ -35,7 +35,7 @@ export const PROMO_CODES: Record<string, { discountPercent: number; code: string
   'TEMPLEVIP': { code: 'TEMPLEVIP', discountPercent: 15, label: '15% Thanjavur Heritage Explorer' },
   'EARLYBIRD': { code: 'EARLYBIRD', discountPercent: 12, label: '12% Early Booking Advance' },
   'LONGSTAY': { code: 'LONGSTAY', discountPercent: 20, label: '20% Extended Stay (3+ Nights)', minNights: 3 },
-  'WINCLOUD': { code: 'WINCLOUD', discountPercent: 15, label: '15% WinCloud Member Rate' }
+  'MEMBER15': { code: 'MEMBER15', discountPercent: 15, label: '15% Exclusive Member Rate' }
 };
 
 export const ADD_ONS: AddOnOption[] = [
@@ -106,9 +106,9 @@ export const INITIAL_ROOMS: RoomType[] = [
     view: 'Garden & City View',
     availableCount: 6,
     images: [
-      'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80'
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom01.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom02.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom03.jpg'
     ],
     features: ['High-speed Optical Wi-Fi 6', '43" 4K Smart Android TV', 'Central Dual Climate AC', 'Marble Bath with Rain Shower', 'Tea & French Press Maker', 'Electronic Laptop Safe'],
     amenities: ['Free Wi-Fi', 'Daily Mineral Water', 'Luxury Herbal Toiletries', '24/7 In-room Dining', 'Hairdryer', 'Daily Housekeeping', 'Iron & Board on request'],
@@ -159,8 +159,8 @@ export const INITIAL_ROOMS: RoomType[] = [
     view: 'Courtyard View',
     availableCount: 4,
     images: [
-      'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=80'
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom04.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom05.jpg'
     ],
     features: ['High-speed Wi-Fi', '40" Smart LED TV', 'Ergonomic Desk & Chair', 'Rain Shower', 'Complimentary Coffee & Tea Station', 'In-room Safe'],
     amenities: ['Free Wi-Fi', 'Bottled Water', 'Premium Toiletries', '24/7 Room Service', 'Daily Housekeeping'],
@@ -202,9 +202,9 @@ export const INITIAL_ROOMS: RoomType[] = [
     view: 'Panoramic City & Green Canopy View',
     availableCount: 5,
     images: [
-      'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1591088398332-8a7791972843?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1200&q=80'
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom06.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom07.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/08/IMG-20260813-WA0027.jpg'
     ],
     features: ['Espresso Coffee Machine', '50" 4K Smart TV with OTT', 'Executive Lounge Seating', 'Walk-in Glass Rain Shower', 'Bathrobes & Plush Slippers', 'Daily Evening Turn-down Service'],
     amenities: ['Free High-Speed Wi-Fi', 'Welcome Fruit Platter', 'Complimentary Bottled Water', '24/7 Concierge & Room Service', 'Pool Access'],
@@ -255,8 +255,8 @@ export const INITIAL_ROOMS: RoomType[] = [
     view: 'Skyline View',
     availableCount: 3,
     images: [
-      'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80'
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom08.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom01.jpg'
     ],
     features: ['High-speed Gigabit Wi-Fi', '50" 4K Smart TV', 'Executive Workstation with International Sockets', 'Nespresso Coffee Pods', 'Luxury Rain Shower'],
     amenities: ['Free Wi-Fi', 'Daily Newspaper & Magazine', 'Premium Toiletries', '24/7 Room Service', 'Laundry Express Discount'],
@@ -289,9 +289,9 @@ export const INITIAL_ROOMS: RoomType[] = [
     view: 'Prime Heritage Skyline & Temple Silhouette View',
     availableCount: 2,
     images: [
-      'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=80'
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom09.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/08/IMG-20260813-WA0028.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom02.jpg'
     ],
     features: ['Separate Master Salon & Dining Area', 'Deep Soaking Marble Bathtub & Rain Shower', '2 x 55" 4K Smart TVs with Soundbar', 'Complimentary Railway Station Chauffeur Pick-up', 'Pillow Menu (6 Options)', 'Espresso Bar & Premium Snack Tray'],
     amenities: ['VIP Check-in & Escort', 'Gourmet Fruit & Wine Basket', 'Luxury Bathrobes & Herbal Spa Kits', 'Complimentary High-Speed Wi-Fi', '24/7 Dedicated Butler Service on Call'],
@@ -333,9 +333,9 @@ export const INITIAL_ROOMS: RoomType[] = [
     view: 'Landscaped Courtyard & Garden View',
     availableCount: 3,
     images: [
-      'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=80'
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom03.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom05.jpg',
+      'https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom07.jpg'
     ],
     features: ['Two Interconnected Bedrooms & 2 Bathrooms', 'Spacious Living Lounge with Dining Table', 'Child Safety Features & Kids Warm Milk on Request', '2 x 50" Smart TVs', 'Mini Refrigerator & Snack Pantry'],
     amenities: ['Complimentary High-speed Wi-Fi', 'Family Board Games & Reading Library', 'Free Valet Parking for 2 Vehicles', 'Daily Housekeeping', '24/7 Room Service'],
@@ -500,7 +500,7 @@ export const ATTRACTIONS = [
     distance: '2.5 km (7 mins)',
     description: 'UNESCO World Heritage Great Living Chola Temple built by Raja Raja Chola with a monumental 216-ft granite tower.',
     timings: '06:00 AM – 12:30 PM & 04:00 PM – 08:30 PM',
-    image: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=800&q=80'
+    image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/1000_years_Old_Thanjavur_Brihadeeshwara_Temple_View_at_Sunrise.jpg/1280px-1000_years_Old_Thanjavur_Brihadeeshwara_Temple_View_at_Sunrise.jpg'
   },
   {
     id: 'attr-palace',
@@ -508,7 +508,7 @@ export const ATTRACTIONS = [
     distance: '3.2 km (10 mins)',
     description: 'Historic palace complex housing the famous Chola Bronze Gallery, Royal Museum, and Bell Tower.',
     timings: '09:00 AM – 06:00 PM Daily',
-    image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80'
+    image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/Thanjavur_Maratha_Palace_Interiors_Durbar_Hall_JEG1940.jpg/1280px-Thanjavur_Maratha_Palace_Interiors_Durbar_Hall_JEG1940.jpg'
   },
   {
     id: 'attr-library',
@@ -516,7 +516,7 @@ export const ATTRACTIONS = [
     distance: '3.3 km (10 mins)',
     description: 'One of the oldest medieval libraries in Asia containing over 60,000 rare palm-leaf manuscripts and ancient maps.',
     timings: '10:00 AM – 05:30 PM (Closed Wed)',
-    image: 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=800&q=80'
+    image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/2013-Sarasvati-Mahal-Library-101.JPG/1280px-2013-Sarasvati-Mahal-Library-101.JPG'
   },
   {
     id: 'attr-schwartz',
@@ -524,7 +524,7 @@ export const ATTRACTIONS = [
     distance: '2.8 km (8 mins)',
     description: 'Historic 18th-century church built by Serfoji II and serene park surrounding the ancient Sivaganga tank.',
     timings: '09:00 AM – 07:00 PM Daily',
-    image: 'https://images.unsplash.com/photo-1548625361-195972851b3a?auto=format&fit=crop&w=800&q=80'
+    image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Church_-_N-TN-C191_-_006.jpg/1280px-Church_-_N-TN-C191_-_006.jpg'
   }
 ];
 

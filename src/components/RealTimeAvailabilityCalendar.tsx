@@ -38,7 +38,7 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
   const [calendarData, setCalendarData] = useState<CalendarRateDay[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [lastSyncTime, setLastSyncTime] = useState<string>(new Date().toLocaleTimeString());
-  const [pmsEndpoint, setPmsEndpoint] = useState<string>('https://api.wincloudpms.com/v3/ari/HTL-NATANYA-TN-613007');
+  const [pmsEndpoint, setPmsEndpoint] = useState<string>('https://api.hotelnatanya.com/v3/ari/HTL-NATANYA-TN-613007');
   const [propertyCode, setPropertyCode] = useState<string>('HTL-NATANYA-TN-613007');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [showApiInspector, setShowApiInspector] = useState<boolean>(false);
@@ -142,17 +142,17 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#5A5A40]/10 border border-[#5A5A40]/20 text-[#5A5A40] text-[11px] font-semibold tracking-wide uppercase">
                   <span className="w-2 h-2 rounded-full bg-[#5A5A40] animate-pulse"></span>
-                  Live WinCloud ARI API
+                  Rooms Availability
                 </span>
                 <span className="text-xs text-[#7A7A72] flex items-center gap-1">
                   <Clock className="w-3 h-3 text-[#7A7A72]" /> Synced at {lastSyncTime}
                 </span>
               </div>
               <h2 className="text-2xl font-serif text-[#2D2D2A] font-bold">
-                Real-Time Room Availability & Tariff Matrix
+                Rooms Availability & Tariff Matrix
               </h2>
               <p className="text-xs text-[#7A7A72] mt-0.5">
-                Instant live inventory, dynamic seasonal tariffs, and weekend rates direct from WinCloud PMS
+                Instant inventory, dynamic seasonal tariffs, and weekend rates direct from central booking system
               </p>
             </div>
 
@@ -188,7 +188,7 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 mb-2.5 border-b border-[#4A4A45] gap-2">
                 <div className="flex items-center gap-2 text-[#D4A373]">
                   <Server className="w-4 h-4" />
-                  <span className="font-bold">Active WinCloud ARI Endpoint Configuration</span>
+                  <span className="font-bold">Active ARI Endpoint Configuration</span>
                 </div>
                 <div className="inline-flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
                   <CheckCircle2 className="w-3 h-3" />
@@ -206,7 +206,7 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
                 <div>
                   <span className="text-[#A5A59E]">Property ARI Code:</span>
                   <p className="text-white font-semibold mt-0.5 bg-[#1E1E1C] p-1.5 rounded border border-[#3A3A35]">
-                    {propertyCode} (WinHMS XML-JSON Channel V3.4)
+                    {propertyCode} (Direct Channel V3.4)
                   </p>
                 </div>
               </div>
@@ -214,7 +214,7 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
               <div className="mt-3 pt-2.5 border-t border-[#4A4A45] flex items-center justify-between text-[11px] text-[#C5C5BE]">
                 <div className="flex items-center gap-2">
                   <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Real-time availability calculated per room category with live tax & GST breakdown.</span>
+                  <span>Availability calculated per room category with live tax & GST breakdown.</span>
                 </div>
                 <span className="text-xs text-[#D4A373]">Method: GET /api/pms/calendar-rates</span>
               </div>

@@ -27,6 +27,8 @@ interface NavbarProps {
   setActiveTab?: (tab: string) => void;
   currentView?: 'home' | 'admin';
   setCurrentView?: (view: 'home' | 'admin') => void;
+  isAdminAuthenticated?: boolean;
+  onOpenAdminLogin?: () => void;
   guestUser?: GuestUser | null;
   onOpenGuestAuth?: () => void;
   onOpenGuestProfile?: () => void;
@@ -46,6 +48,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   currentView = 'home',
   setCurrentView,
+  isAdminAuthenticated = false,
+  onOpenAdminLogin,
   guestUser,
   onOpenGuestAuth,
   onOpenGuestProfile,
@@ -67,7 +71,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleTabSelect = (tabId: string) => {
     if (tabId === 'admin') {
-      if (setCurrentView) setCurrentView('admin');
+      if (isAdminAuthenticated) {
+        if (setCurrentView) setCurrentView('admin');
+      } else {
+        if (typeof onOpenAdminLogin === 'function') {
+          onOpenAdminLogin();
+        } else if (setCurrentView) {
+          setCurrentView('admin');
+        }
+      }
       return;
     } else {
       if (setCurrentView) setCurrentView('home');
@@ -175,14 +187,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* WinCloud PMS Status Chip */}
+            {/* Room Availability Status Chip */}
             <button
               onClick={handleOpenPms}
               className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E5E2D9] text-[#5A5A40] text-[11px] font-medium transition-all shadow-2xs cursor-pointer"
-              title="WinCloud PMS Real-Time Sync Status"
+              title="Rooms Availability Status"
             >
               <span className={`w-2 h-2 rounded-full ${pmsOnline ? 'bg-[#5A5A40] animate-pulse' : 'bg-amber-500'}`}></span>
-              <span className="font-mono text-[11px]">WinCloud PMS: Live ARI</span>
+              <span className="text-[11px] font-medium">Rooms Availability</span>
               <Activity className="w-3 h-3 text-[#5A5A40] ml-0.5" />
             </button>
 

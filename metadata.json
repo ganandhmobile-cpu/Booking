@@ -1,6 +1,6 @@
 {
   "name": "Hotel Natanya - WinCloud PMS Booking",
-  "description": "Real-time room availability, secure reservations, instant confirmation emails, and AI guest concierge powered by WinCloud PMS interface for Hotel Natanya, Thanjavur.",
+  "description": "Room availability, secure reservations, instant confirmation emails, and AI guest concierge for Hotel Natanya, Thanjavur.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

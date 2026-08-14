@@ -13,7 +13,10 @@ import {
   ArrowRight,
   UserCheck,
   CreditCard,
-  Building
+  Building,
+  Eye,
+  EyeOff,
+  KeyRound
 } from 'lucide-react';
 import { GuestUser } from '../types';
 
@@ -34,6 +37,7 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
 
   // Form State
   const [title, setTitle] = useState<string>('Mr.');
@@ -59,6 +63,11 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
       return;
     }
 
+    if (!password.trim() || password.trim().length < 4) {
+      setErrorMsg('Please choose a password with at least 4 characters.');
+      return;
+    }
+
     try {
       setLoading(true);
       const res = await fetch('/api/auth/register', {
@@ -66,25 +75,25 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
-          firstName,
-          lastName,
-          email,
-          phone,
-          city,
-          country,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          city: city.trim(),
+          country: country.trim(),
           idProofType,
-          idProofNumber,
-          password
+          idProofNumber: idProofNumber.trim(),
+          password: password.trim()
         })
       });
 
       const data = await res.json();
       if (data.success && data.guest) {
-        setSuccessMsg('Registration successful! You are now a Natanya Privilege Member.');
+        setSuccessMsg('Registration successful! Navigating to your Guest Dashboard...');
         setTimeout(() => {
           onLoginSuccess(data.guest);
           onClose();
-        }, 1200);
+        }, 1000);
       } else {
         setErrorMsg(data.message || 'Registration failed. Please try again.');
       }
@@ -100,8 +109,8 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!email.trim()) {
-      setErrorMsg('Please enter your registered Email address.');
+    if (!email.trim() || !password.trim()) {
+      setErrorMsg('Please enter both your registered Email and Password.');
       return;
     }
 
@@ -110,18 +119,21 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({
+          email: email.trim(),
+          password: password.trim()
+        })
       });
 
       const data = await res.json();
       if (data.success && data.guest) {
-        setSuccessMsg(`Welcome back, ${data.guest.firstName}!`);
+        setSuccessMsg(`Welcome back, ${data.guest.firstName}! Navigating to Guest Dashboard...`);
         setTimeout(() => {
           onLoginSuccess(data.guest);
           onClose();
-        }, 900);
+        }, 800);
       } else {
-        setErrorMsg(data.message || 'Login failed. Please verify your email.');
+        setErrorMsg(data.message || 'Invalid email or password. Please verify your credentials.');
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Network error occurred during login.');
@@ -133,12 +145,14 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
   // Quick autofill demo accounts for reviewer convenience
   const fillDemoGuest = () => {
     setEmail('ganandh.mobile@gmail.com');
+    setPassword('password123');
     setFirstName('Anandh');
     setLastName('Ganesan');
     setPhone('+91 98401 23456');
     setCity('Chennai');
     setIdProofType('Aadhaar');
     setIdProofNumber('9821-4829-9182');
+    setErrorMsg(null);
   };
 
   return (
@@ -165,8 +179,8 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
           </h2>
           <p className="text-xs text-white/80 mt-1">
             {mode === 'register' 
-              ? 'Unlock instant 5% member discount, fast-track check-in, and reservation tracking' 
-              : 'Access your reservations, booking vouchers, and exclusive member tariffs'}
+              ? 'Create your password to unlock instant 5% member discount, fast check-in, and reservation tracking' 
+              : 'Enter your email and password to access your reservations, vouchers, and member benefits'}
           </p>
         </div>
 
@@ -204,21 +218,21 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
                 : 'text-[#7A7A72] bg-[#FAF9F6] hover:bg-[#F5F2ED]'
             }`}
           >
-            Sign In with Email
+            Sign In with Password
           </button>
         </div>
 
         {/* Notifications */}
         <div className="p-6">
           {errorMsg && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2 animate-fadeIn">
               <X className="w-4 h-4 shrink-0 text-red-500" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-fadeIn">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
               <span>{successMsg}</span>
             </div>
@@ -306,6 +320,32 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
                 </div>
               </div>
 
+              {/* Password Input for Registration */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7A7A72] mb-1">
+                  Create Account Password * (Min 4 characters)
+                </label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-[#7A7A72] absolute left-3 top-2.5" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={4}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Choose a password for login..."
+                    className="w-full pl-9 pr-10 py-2 text-xs rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white focus:outline-none focus:border-[#5A5A40]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2 text-[#7A7A72] hover:text-[#2D2D2A] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7A7A72] mb-1">
@@ -351,12 +391,12 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
                 disabled={loading}
                 className="w-full py-3 rounded-xl bg-[#5A5A40] hover:bg-[#4A4A33] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
               >
-                {loading ? 'Creating Member Account...' : 'Complete Registration & Activate 5% Discount'}
+                {loading ? 'Creating Member Account...' : 'Complete Registration & Go to Dashboard'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
           ) : (
-            /* LOGIN FORM */
+            /* LOGIN FORM WITH EMAIL & PASSWORD */
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7A7A72] mb-1">
@@ -370,11 +410,35 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ganandh.mobile@gmail.com"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white focus:outline-none focus:border-[#5A5A40]"
+                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white focus:outline-none focus:border-[#5A5A40] text-[#2D2D2A]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7A7A72] mb-1">
+                  Account Password *
+                </label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-[#7A7A72] absolute left-3 top-2.5" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password..."
+                    className="w-full pl-9 pr-10 py-2.5 text-xs rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white focus:outline-none focus:border-[#5A5A40] text-[#2D2D2A]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2.5 text-[#7A7A72] hover:text-[#2D2D2A] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
                 <p className="text-[11px] text-[#7A7A72] mt-1">
-                  Enter your email to retrieve all past and active hotel reservations instantly.
+                  Enter your email and password to securely sign in and view your stay dashboard.
                 </p>
               </div>
 
@@ -383,7 +447,7 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
                 disabled={loading}
                 className="w-full py-3 rounded-xl bg-[#5A5A40] hover:bg-[#4A4A33] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Signing In...' : 'Sign In to Guest Portal'}
+                {loading ? 'Validating Credentials...' : 'Sign In to Guest Dashboard'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -397,7 +461,7 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
               onClick={fillDemoGuest}
               className="text-[#5A5A40] hover:underline font-semibold text-xs flex items-center gap-1 cursor-pointer"
             >
-              <UserCheck className="w-3.5 h-3.5" /> Autofill Demo Guest (Anandh)
+              <UserCheck className="w-3.5 h-3.5" /> Autofill Demo Guest (Anandh / password123)
             </button>
           </div>
 
@@ -406,3 +470,4 @@ export const GuestAuthModal: React.FC<GuestAuthModalProps> = ({
     </div>
   );
 };
+

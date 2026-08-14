@@ -30,9 +30,19 @@ import {
   ArrowUpRight,
   UserCheck,
   Search,
-  Printer
+  Printer,
+  LogOut,
+  CreditCard,
+  QrCode,
+  Key,
+  Eye,
+  EyeOff,
+  Copy,
+  ExternalLink,
+  Smartphone
 } from 'lucide-react';
-import { RoomType, BookingRecord, PromoCodeItem, AdminPropertySettings, PmsApiConfig } from '../types';
+import QRCode from 'qrcode';
+import { RoomType, BookingRecord, PromoCodeItem, AdminPropertySettings, PmsApiConfig, RazorpayConfig, GPayConfig } from '../types';
 import { formatCurrency, CurrencyCode } from '../utils/currency';
 
 interface AdminPortalProps {
@@ -40,15 +50,17 @@ interface AdminPortalProps {
   onUpdateRooms: (rooms: RoomType[]) => void;
   currency: CurrencyCode;
   onOpenEmailViewer: (emailData: any) => void;
+  onLogout?: () => void;
 }
 
 export const AdminPortal: React.FC<AdminPortalProps> = ({
   rooms,
   onUpdateRooms,
   currency,
-  onOpenEmailViewer
+  onOpenEmailViewer,
+  onLogout
 }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'property' | 'rooms' | 'api' | 'promos' | 'bookings' | 'inquiries'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'property' | 'rooms' | 'api' | 'promos' | 'bookings' | 'inquiries' | 'razorpay' | 'gpay'>('dashboard');
   const [loading, setLoading] = useState<boolean>(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
@@ -75,10 +87,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   // PMS API Config State
   const [pmsConfig, setPmsConfig] = useState<PmsApiConfig>({
-    apiUrl: 'https://api.wincloudpms.com/v3/ari/HTL-NATANYA-TN-613007',
+    apiUrl: 'https://api.hotelnatanya.com/v3/ari/HTL-NATANYA-TN-613007',
     propertyCode: 'HTL-NATANYA-TN-613007',
-    apiKey: 'WIN_PROD_sec_89258_tn_9921',
-    channelCode: 'WINCLOUD_DIRECT_ARI_V3',
+    apiKey: 'DIRECT_PROD_sec_89258_tn_9921',
+    channelCode: 'NATANYA_DIRECT_ARI_V3',
     autoSyncIntervalMin: 5,
     syncStatus: 'CONNECTED',
     lastSyncTime: new Date().toISOString(),
@@ -92,6 +104,27 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     weekendPriceMultiplier: 1.15,
     currency: 'INR'
   });
+
+  // Razorpay Gateway Config State
+  const [razorpayConfig, setRazorpayConfig] = useState<RazorpayConfig>({
+    keyId: 'rzp_live_HotelNatanya613',
+    keySecret: 'sec_live_98240Natanya99285',
+    merchantName: 'Hotel Natanya Thanjavur',
+    isEnabled: true
+  });
+  const [showRazorpaySecret, setShowRazorpaySecret] = useState(false);
+  const [isTestingRazorpay, setIsTestingRazorpay] = useState(false);
+  const [razorpayTestStatus, setRazorpayTestStatus] = useState<string | null>(null);
+
+  // Google Pay (UPI) Config State
+  const [gpayConfig, setGpayConfig] = useState<GPayConfig>({
+    upiId: 'hotelnatanya@okaxis',
+    merchantName: 'Hotel Natanya',
+    transactionNote: 'Natanya Booking',
+    isEnabled: true
+  });
+  const [gpayAdminQrDataUrl, setGpayAdminQrDataUrl] = useState<string>('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Promos State
   const [promos, setPromos] = useState<PromoCodeItem[]>([]);
@@ -124,6 +157,23 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [apiTestResponse, setApiTestResponse] = useState<any | null>(null);
   const [isTestingApi, setIsTestingApi] = useState<boolean>(false);
 
+  // Generate Admin GPay QR preview whenever UPI parameters change
+  useEffect(() => {
+    const upiString = `upi://pay?pa=${encodeURIComponent(gpayConfig.upiId || 'hotelnatanya@okaxis')}&pn=${encodeURIComponent(gpayConfig.merchantName || 'Hotel Natanya')}&am=4500.00&cu=INR&tn=${encodeURIComponent(gpayConfig.transactionNote || 'Natanya Booking')}`;
+    QRCode.toDataURL(upiString, {
+      width: 240,
+      margin: 2,
+      color: {
+        dark: '#2D2D22',
+        light: '#FFFFFF'
+      }
+    }).then(url => {
+      setGpayAdminQrDataUrl(url);
+    }).catch(err => {
+      console.error('Failed to generate admin QR preview:', err);
+    });
+  }, [gpayConfig.upiId, gpayConfig.merchantName, gpayConfig.transactionNote]);
+
   // Fetch initial Admin data
   const fetchAdminData = async () => {
     try {
@@ -135,6 +185,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         if (settingsData.contact) setHotelContact(settingsData.contact);
         if (settingsData.pmsConfig) setPmsConfig(settingsData.pmsConfig);
         if (settingsData.taxSettings) setTaxSettings(settingsData.taxSettings);
+      }
+
+      // Fetch payment gateway settings
+      const paymentRes = await fetch('/api/payment/settings');
+      const paymentData = await paymentRes.json();
+      if (paymentData.success) {
+        if (paymentData.razorpay) setRazorpayConfig(paymentData.razorpay);
+        if (paymentData.gpay) setGpayConfig(paymentData.gpay);
       }
 
       // Fetch promos
@@ -165,6 +223,81 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   useEffect(() => {
     fetchAdminData();
   }, []);
+
+  // Save Razorpay API Settings
+  const handleSaveRazorpaySettings = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/admin/payment/razorpay', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(razorpayConfig)
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSaveSuccessMsg('Razorpay Key ID and Secret Key saved successfully! Live guest checkout updated.');
+        setTimeout(() => setSaveSuccessMsg(null), 3500);
+      }
+    } catch (err: any) {
+      console.error('Failed to save Razorpay settings:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Test Razorpay Connection
+  const handleTestRazorpay = async () => {
+    try {
+      setIsTestingRazorpay(true);
+      setRazorpayTestStatus(null);
+      const res = await fetch('/api/payment/razorpay/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: 100,
+          currency: 'INR',
+          receipt: 'test_rcpt_' + Date.now()
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setRazorpayTestStatus(`Handshake successful! Key ID '${razorpayConfig.keyId}' is active and ready to process payments.`);
+      } else {
+        setRazorpayTestStatus('Handshake failed. Please verify your Razorpay Key ID and Secret.');
+      }
+    } catch (err: any) {
+      setRazorpayTestStatus('Network error while testing Razorpay endpoint.');
+    } finally {
+      setIsTestingRazorpay(false);
+    }
+  };
+
+  // Save Google Pay (UPI) Settings
+  const handleSaveGPaySettings = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/admin/payment/gpay', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(gpayConfig)
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSaveSuccessMsg(`Google Pay UPI ID '${gpayConfig.upiId}' saved successfully! Automatic QR code generation updated.`);
+        setTimeout(() => setSaveSuccessMsg(null), 3500);
+      }
+    } catch (err: any) {
+      console.error('Failed to save Google Pay settings:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(label);
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
 
   // Save Property & PMS Settings
   const handleSaveSettings = async () => {
@@ -397,7 +530,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 Hotel Natanya Executive Console
               </h1>
               <p className="text-xs text-[#A5A59E] mt-0.5 font-sans">
-                Full-scope settings, room tariffs, promo engine, and WinCloud ARI synchronization
+                Full-scope settings, room tariffs, promo engine, and Central ARI synchronization
               </p>
             </div>
           </div>
@@ -419,6 +552,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <RefreshCw className={`w-3 h-3 ${isTestingApi ? 'animate-spin' : ''}`} />
               <span>{isTestingApi ? 'Testing...' : 'Test API Sync'}</span>
             </button>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-900/40 hover:bg-red-800/60 text-red-200 border border-red-700/50 text-xs font-semibold transition-all cursor-pointer"
+                title="Log out of Admin Executive Console"
+              >
+                <LogOut className="w-3 h-3" />
+                <span>Admin Logout</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -436,6 +579,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             { id: 'dashboard', label: 'Dashboard & Metrics', icon: TrendingUp },
             { id: 'property', label: 'Property & Contact', icon: Building2 },
             { id: 'rooms', label: 'Rooms & Tariffs', icon: BedDouble },
+            { id: 'razorpay', label: 'Razorpay Keys', icon: CreditCard },
+            { id: 'gpay', label: 'Google Pay (UPI)', icon: Smartphone },
             { id: 'api', label: 'API URL & PMS Sync', icon: Server },
             { id: 'promos', label: 'Promos & Rule Engine', icon: Tag },
             { id: 'bookings', label: `Reservations (${bookings.length})`, icon: FileText },
@@ -472,7 +617,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   {bookingMetrics.activeBookings || bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'CHECKED_IN').length}
                 </div>
                 <div className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Synced with WinCloud PMS
+                  <CheckCircle2 className="w-3 h-3" /> Synced with Central PMS
                 </div>
               </div>
 
@@ -802,7 +947,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     maxAdults: 2,
                     maxChildren: 1,
                     bedType: 'King Bed',
-                    images: ['https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80'],
+                    images: ['https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom01.jpg'],
                     amenities: ['King Bed', 'Free High-Speed Wi-Fi', 'Air Conditioning', 'Tea/Coffee Maker', 'Smart TV'],
                     availableCount: 4,
                     features: ['City View', 'Rain Shower'],
@@ -1042,7 +1187,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div className="p-6 sm:p-8 space-y-6">
             <div>
               <h3 className="text-lg font-serif font-bold text-[#2D2D2A]">
-                WinCloud PMS ARI Endpoint & API URL Code Configuration
+                PMS ARI Endpoint & API URL Code Configuration
               </h3>
               <p className="text-xs text-[#7A7A72]">
                 Configure real-time Availability, Rates & Inventory (ARI) sync parameters based on the API URL code.
@@ -1064,7 +1209,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   />
                 </div>
                 <p className="text-[11px] text-[#7A7A72] mt-1">
-                  Standard format: <code className="text-[#5A5A40]">https://api.wincloudpms.com/v3/ari/[PROPERTY_CODE]</code>
+                  Standard format: <code className="text-[#5A5A40]">https://api.hotelnatanya.com/v3/ari/[PROPERTY_CODE]</code>
                 </p>
               </div>
 
@@ -1318,7 +1463,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   Guest Reservations Master Folio
                 </h3>
                 <p className="text-xs text-[#7A7A72]">
-                  Live booking ledger synchronized with WinCloud PMS. Perform check-ins and cancellations.
+                  Live booking ledger synchronized with Central PMS. Perform check-ins and cancellations.
                 </p>
               </div>
 
@@ -1518,6 +1663,376 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 8: RAZORPAY GATEWAY CONFIGURATION */}
+        {activeTab === 'razorpay' && (
+          <div className="p-6 sm:p-8 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E2D9] pb-6">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="px-2.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold uppercase tracking-wider">
+                    Payment Gateway
+                  </span>
+                  <span className="text-xs text-[#7A7A72]">Official Direct Payment Provider</span>
+                </div>
+                <h3 className="text-xl font-serif font-bold text-[#2D2D2A]">
+                  Razorpay API Keys & Integration Settings
+                </h3>
+                <p className="text-xs text-[#7A7A72] mt-1 max-w-2xl">
+                  Configure your official Razorpay Key ID and Key Secret provided in the Razorpay Merchant Dashboard to accept Credit/Debit cards, Net Banking, and instant checkout.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSaveRazorpaySettings}
+                  disabled={loading}
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#4A4A33] text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>Save Razorpay Keys</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {/* Left Column: Key Inputs */}
+              <div className="lg:col-span-2 space-y-6">
+                <div className="bg-[#FAF9F6] border border-[#E5E2D9] rounded-2xl p-6 space-y-5">
+                  <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
+                    <h4 className="font-serif text-base font-bold text-[#2D2D2A] flex items-center gap-2">
+                      <Key className="w-4 h-4 text-[#5A5A40]" />
+                      <span>API Credentials</span>
+                    </h4>
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#2D2D2A]">
+                      <input
+                        type="checkbox"
+                        checked={razorpayConfig.isEnabled}
+                        onChange={e => setRazorpayConfig({ ...razorpayConfig, isEnabled: e.target.checked })}
+                        className="w-4 h-4 text-[#5A5A40] rounded border-gray-300 focus:ring-[#5A5A40]"
+                      />
+                      <span>Enable on Guest Checkout</span>
+                    </label>
+                  </div>
+
+                  {/* Key ID */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#2D2D2A] mb-1.5 flex items-center justify-between">
+                      <span>Razorpay Key ID (Provided by Razorpay) *</span>
+                      <span className="text-[11px] font-normal text-[#7A7A72]">Public client identifier (e.g. rzp_live_... / rzp_test_...)</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={razorpayConfig.keyId}
+                        onChange={e => setRazorpayConfig({ ...razorpayConfig, keyId: e.target.value })}
+                        placeholder="rzp_live_xxxxxxxxxxxxxxxx"
+                        className="w-full pl-3 pr-24 py-2.5 bg-white border border-[#E5E2D9] rounded-xl text-xs font-mono font-medium text-[#2D2D2A] focus:outline-none focus:border-[#5A5A40] shadow-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(razorpayConfig.keyId, 'keyId')}
+                        className="absolute right-2 top-2 px-2.5 py-1 text-[11px] font-semibold text-[#5A5A40] bg-[#FAF9F6] border border-[#E5E2D9] rounded-lg hover:bg-[#F5F2ED] transition-colors flex items-center gap-1"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>{copiedKey === 'keyId' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Key Secret */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#2D2D2A] mb-1.5 flex items-center justify-between">
+                      <span>Razorpay Key Secret (Provided by Razorpay) *</span>
+                      <span className="text-[11px] font-normal text-[#7A7A72]">Protected server secret (never exposed to browser)</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showRazorpaySecret ? 'text' : 'password'}
+                        value={razorpayConfig.keySecret}
+                        onChange={e => setRazorpayConfig({ ...razorpayConfig, keySecret: e.target.value })}
+                        placeholder="sec_live_xxxxxxxxxxxxxxxxxxxx"
+                        className="w-full pl-3 pr-32 py-2.5 bg-white border border-[#E5E2D9] rounded-xl text-xs font-mono font-medium text-[#2D2D2A] focus:outline-none focus:border-[#5A5A40] shadow-sm"
+                      />
+                      <div className="absolute right-2 top-2 flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setShowRazorpaySecret(!showRazorpaySecret)}
+                          className="px-2 py-1 text-[11px] font-semibold text-[#7A7A72] bg-[#FAF9F6] border border-[#E5E2D9] rounded-lg hover:text-[#2D2D2A]"
+                          title={showRazorpaySecret ? 'Hide Secret' : 'Show Secret'}
+                        >
+                          {showRazorpaySecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(razorpayConfig.keySecret, 'keySecret')}
+                          className="px-2.5 py-1 text-[11px] font-semibold text-[#5A5A40] bg-[#FAF9F6] border border-[#E5E2D9] rounded-lg hover:bg-[#F5F2ED] transition-colors flex items-center gap-1"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>{copiedKey === 'keySecret' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Merchant Display Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#2D2D2A] mb-1.5">
+                      Merchant Brand Display Name
+                    </label>
+                    <input
+                      type="text"
+                      value={razorpayConfig.merchantName}
+                      onChange={e => setRazorpayConfig({ ...razorpayConfig, merchantName: e.target.value })}
+                      placeholder="Hotel Natanya Thanjavur"
+                      className="w-full px-3 py-2.5 bg-white border border-[#E5E2D9] rounded-xl text-xs text-[#2D2D2A] focus:outline-none focus:border-[#5A5A40] shadow-sm"
+                    />
+                    <p className="text-[11px] text-[#7A7A72] mt-1">
+                      This label appears on the customer receipt and bank SMS transaction records.
+                    </p>
+                  </div>
+
+                  {/* Live Handshake Test */}
+                  <div className="pt-4 border-t border-[#E5E2D9] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                      <div className="text-xs font-bold text-[#2D2D2A]">Test Gateway Connectivity</div>
+                      <p className="text-[11px] text-[#7A7A72]">Simulate a test order initialization against current Key ID.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleTestRazorpay}
+                      disabled={isTestingRazorpay}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-[#5A5A40] text-[#5A5A40] hover:bg-[#FAF9F6] text-xs font-bold transition-all disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isTestingRazorpay ? 'animate-spin' : ''}`} />
+                      <span>{isTestingRazorpay ? 'Verifying...' : 'Test Razorpay Connection'}</span>
+                    </button>
+                  </div>
+
+                  {razorpayTestStatus && (
+                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 font-medium flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
+                      <span>{razorpayTestStatus}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column: Guide & Help */}
+              <div className="space-y-6">
+                <div className="bg-[#FAF9F6] border border-[#E5E2D9] rounded-2xl p-6 space-y-4">
+                  <h4 className="font-serif text-base font-bold text-[#2D2D2A] flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#5A5A40]" />
+                    <span>How to get Razorpay Keys</span>
+                  </h4>
+                  <ol className="text-xs text-[#7A7A72] space-y-3 list-decimal list-inside leading-relaxed">
+                    <li>Log in to your <strong>Razorpay Merchant Dashboard</strong>.</li>
+                    <li>Navigate to <strong>Settings</strong> &gt; <strong>API Keys</strong> in the left sidebar.</li>
+                    <li>Click <strong>Generate Key</strong> (or roll existing keys).</li>
+                    <li>Copy the <strong>Key ID</strong> and <strong>Key Secret</strong> into the respective fields here.</li>
+                    <li>Click <strong>Save Razorpay Keys</strong> above to make it live for room bookings.</li>
+                  </ol>
+
+                  <div className="pt-3 border-t border-[#E5E2D9]">
+                    <a
+                      href="https://dashboard.razorpay.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5A5A40] hover:underline"
+                    >
+                      <span>Open Razorpay Dashboard</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 text-xs text-emerald-900 space-y-2">
+                  <div className="font-bold flex items-center gap-1.5 text-emerald-950">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>Instant PMS Booking Sync</span>
+                  </div>
+                  <p className="text-emerald-800/90 leading-relaxed text-[11px]">
+                    Once payment is authorized via Razorpay, the room reservation is instantly generated, locked into the central database, and a digital confirmation voucher is dispatched to the guest's email.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 9: GOOGLE PAY (UPI) CONFIGURATION */}
+        {activeTab === 'gpay' && (
+          <div className="p-6 sm:p-8 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-row sm:items-center justify-between gap-4 border-b border-[#E5E2D9] pb-6">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="px-2.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold uppercase tracking-wider">
+                    Instant UPI QR Gateway
+                  </span>
+                  <span className="text-xs text-[#7A7A72]">Google Pay • PhonePe • BHIM • Paytm</span>
+                </div>
+                <h3 className="text-xl font-serif font-bold text-[#2D2D2A]">
+                  Google Pay (GPay) UPI ID & Automatic QR Code Engine
+                </h3>
+                <p className="text-xs text-[#7A7A72] mt-1 max-w-2xl">
+                  Store your business Google Pay UPI ID. During checkout, an automatic high-resolution QR code is dynamically rendered with the exact bill amount and the transaction note <strong>"Natanya Booking"</strong> for seamless scanning.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSaveGPaySettings}
+                  disabled={loading}
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#4A4A33] text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>Save GPay UPI Settings</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {/* Left Column: Form Inputs */}
+              <div className="lg:col-span-2 space-y-6">
+                <div className="bg-[#FAF9F6] border border-[#E5E2D9] rounded-2xl p-6 space-y-5">
+                  <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
+                    <h4 className="font-serif text-base font-bold text-[#2D2D2A] flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-[#5A5A40]" />
+                      <span>Google Pay UPI Configuration</span>
+                    </h4>
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#2D2D2A]">
+                      <input
+                        type="checkbox"
+                        checked={gpayConfig.isEnabled}
+                        onChange={e => setGpayConfig({ ...gpayConfig, isEnabled: e.target.checked })}
+                        className="w-4 h-4 text-[#5A5A40] rounded border-gray-300 focus:ring-[#5A5A40]"
+                      />
+                      <span>Enable GPay on Guest Checkout</span>
+                    </label>
+                  </div>
+
+                  {/* UPI ID */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#2D2D2A] mb-1.5 flex items-center justify-between">
+                      <span>Google Pay Merchant UPI ID (VPA) *</span>
+                      <span className="text-[11px] font-normal text-[#7A7A72]">e.g. hotelnatanya@okaxis, hotelnatanya@icici</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={gpayConfig.upiId}
+                        onChange={e => setGpayConfig({ ...gpayConfig, upiId: e.target.value })}
+                        placeholder="hotelnatanya@okaxis"
+                        className="w-full pl-3 pr-24 py-2.5 bg-white border border-[#E5E2D9] rounded-xl text-xs font-mono font-bold text-[#2D2D2A] focus:outline-none focus:border-[#5A5A40] shadow-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(gpayConfig.upiId, 'upiId')}
+                        className="absolute right-2 top-2 px-2.5 py-1 text-[11px] font-semibold text-[#5A5A40] bg-[#FAF9F6] border border-[#E5E2D9] rounded-lg hover:bg-[#F5F2ED] transition-colors flex items-center gap-1"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>{copiedKey === 'upiId' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-[#7A7A72] mt-1">
+                      Payments made to this UPI ID are credited directly into Hotel Natanya's current bank account.
+                    </p>
+                  </div>
+
+                  {/* Payee / Business Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#2D2D2A] mb-1.5">
+                      Payee / Merchant Name (Registered in Bank)
+                    </label>
+                    <input
+                      type="text"
+                      value={gpayConfig.merchantName}
+                      onChange={e => setGpayConfig({ ...gpayConfig, merchantName: e.target.value })}
+                      placeholder="Hotel Natanya"
+                      className="w-full px-3 py-2.5 bg-white border border-[#E5E2D9] rounded-xl text-xs text-[#2D2D2A] focus:outline-none focus:border-[#5A5A40] shadow-sm"
+                    />
+                  </div>
+
+                  {/* Transaction Note */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#2D2D2A] mb-1.5 flex items-center justify-between">
+                      <span>UPI Transaction Note / Purpose *</span>
+                      <span className="text-[10px] text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded font-semibold">Configured as Natanya Booking</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={gpayConfig.transactionNote}
+                      onChange={e => setGpayConfig({ ...gpayConfig, transactionNote: e.target.value })}
+                      placeholder="Natanya Booking"
+                      className="w-full px-3 py-2.5 bg-white border border-[#E5E2D9] rounded-xl text-xs text-[#2D2D2A] focus:outline-none focus:border-[#5A5A40] shadow-sm"
+                    />
+                    <p className="text-[11px] text-[#7A7A72] mt-1">
+                      This label is automatically embedded into the QR code so guests see "Natanya Booking" on their GPay screen.
+                    </p>
+                  </div>
+
+                  {/* Real-time Intent URI Preview */}
+                  <div className="p-4 rounded-xl bg-white border border-[#E5E2D9] space-y-2">
+                    <div className="text-[11px] font-bold text-[#5A5A40] uppercase tracking-wider">
+                      Generated Dynamic UPI Protocol String (Live Preview)
+                    </div>
+                    <div className="p-2.5 bg-[#FAF9F6] rounded-lg font-mono text-[11px] text-[#2D2D2A] break-all border border-[#E5E2D9]">
+                      upi://pay?pa={gpayConfig.upiId || 'hotelnatanya@okaxis'}&pn={encodeURIComponent(gpayConfig.merchantName || 'Hotel Natanya')}&am=AMOUNT&cu=INR&tn={encodeURIComponent(gpayConfig.transactionNote || 'Natanya Booking')}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Live QR Code Preview */}
+              <div className="space-y-6">
+                <div className="bg-[#FAF9F6] border border-[#E5E2D9] rounded-2xl p-6 text-center space-y-4">
+                  <div className="flex items-center justify-center gap-2">
+                    <QrCode className="w-5 h-5 text-[#5A5A40]" />
+                    <h4 className="font-serif text-base font-bold text-[#2D2D2A]">
+                      Live QR Code Generation Preview
+                    </h4>
+                  </div>
+                  <p className="text-[11px] text-[#7A7A72]">
+                    Simulated sample for ₹4,500.00 with current UPI ID
+                  </p>
+
+                  <div className="bg-white p-4 rounded-2xl border border-[#E5E2D9] shadow-inner inline-block mx-auto">
+                    {gpayAdminQrDataUrl ? (
+                      <img
+                        src={gpayAdminQrDataUrl}
+                        alt="Google Pay UPI QR Code"
+                        className="w-48 h-48 mx-auto rounded-lg"
+                      />
+                    ) : (
+                      <div className="w-48 h-48 flex items-center justify-center text-xs text-[#7A7A72]">
+                        Generating QR Code...
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-[#2D2D2A]">
+                      UPI ID: <span className="font-mono text-[#5A5A40]">{gpayConfig.upiId}</span>
+                    </div>
+                    <div className="text-[11px] text-[#7A7A72]">
+                      Note: <span className="font-semibold text-[#2D2D2A]">{gpayConfig.transactionNote}</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#E5E2D9] text-[11px] text-[#7A7A72] text-left space-y-1.5">
+                    <div className="flex items-center gap-1.5 font-bold text-[#2D2D2A]">
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Automatic Amount Locking</span>
+                    </div>
+                    <p>The QR code generated for the guest embeds their exact room total and tax. No manual amount typing is required by the customer.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

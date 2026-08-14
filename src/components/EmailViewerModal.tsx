@@ -76,7 +76,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                 Dear {booking.guestDetails.title} {booking.guestDetails.lastName},
               </h2>
               <p className="text-xs text-[#7A7A72] mt-1 leading-relaxed">
-                Thank you for choosing Hotel Natanya for your upcoming visit to Thanjavur. Your reservation has been successfully confirmed in our central WinCloud PMS system. Below are your stay details:
+                Thank you for choosing Hotel Natanya for your upcoming visit to Thanjavur. Your reservation has been successfully confirmed in our central reservation system. Below are your stay details:
               </p>
             </div>
 

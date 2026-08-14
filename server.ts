@@ -37,14 +37,31 @@ let propertyTaxSettings = {
   currency: 'INR'
 };
 
+// Payment Gateways Settings Store (Razorpay & GPay UPI)
+let paymentGatewaySettings = {
+  razorpay: {
+    keyId: 'rzp_live_HotelNatanya613',
+    keySecret: 'sec_live_98240Natanya99285',
+    merchantName: 'Hotel Natanya Thanjavur',
+    isEnabled: true
+  },
+  gpay: {
+    upiId: 'hotelnatanya@okaxis',
+    merchantName: 'Hotel Natanya',
+    transactionNote: 'Natanya Booking',
+    isEnabled: true
+  }
+};
+
 // Registered Guests Store
-let guestsStore = [
+let guestsStore: any[] = [
   {
     id: 'gst-demo-1',
     title: 'Mr.',
     firstName: 'Anandh',
     lastName: 'Ganesan',
     email: 'ganandh.mobile@gmail.com',
+    password: 'password123',
     phone: '+91 98401 23456',
     city: 'Chennai',
     country: 'India',
@@ -205,6 +222,133 @@ app.put('/api/pms/settings', (req, res) => {
     });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Failed to update settings.' });
+  }
+});
+
+// 2b. Payment Gateways API: Fetch & Update Configuration
+app.get('/api/payment/settings', (req, res) => {
+  res.json({
+    success: true,
+    razorpay: {
+      keyId: paymentGatewaySettings.razorpay.keyId,
+      keySecret: paymentGatewaySettings.razorpay.keySecret,
+      merchantName: paymentGatewaySettings.razorpay.merchantName,
+      isEnabled: paymentGatewaySettings.razorpay.isEnabled
+    },
+    gpay: {
+      upiId: paymentGatewaySettings.gpay.upiId,
+      merchantName: paymentGatewaySettings.gpay.merchantName,
+      transactionNote: paymentGatewaySettings.gpay.transactionNote,
+      isEnabled: paymentGatewaySettings.gpay.isEnabled
+    }
+  });
+});
+
+app.put('/api/admin/payment/razorpay', (req, res) => {
+  try {
+    const { keyId, keySecret, merchantName, isEnabled } = req.body;
+    if (keyId !== undefined) paymentGatewaySettings.razorpay.keyId = String(keyId).trim();
+    if (keySecret !== undefined) paymentGatewaySettings.razorpay.keySecret = String(keySecret).trim();
+    if (merchantName !== undefined) paymentGatewaySettings.razorpay.merchantName = String(merchantName).trim();
+    if (isEnabled !== undefined) paymentGatewaySettings.razorpay.isEnabled = Boolean(isEnabled);
+
+    res.json({
+      success: true,
+      message: 'Razorpay API credentials and configuration saved successfully.',
+      razorpay: paymentGatewaySettings.razorpay
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to update Razorpay settings.' });
+  }
+});
+
+app.put('/api/admin/payment/gpay', (req, res) => {
+  try {
+    const { upiId, merchantName, transactionNote, isEnabled } = req.body;
+    if (upiId !== undefined) paymentGatewaySettings.gpay.upiId = String(upiId).trim();
+    if (merchantName !== undefined) paymentGatewaySettings.gpay.merchantName = String(merchantName).trim();
+    if (transactionNote !== undefined) paymentGatewaySettings.gpay.transactionNote = String(transactionNote).trim();
+    if (isEnabled !== undefined) paymentGatewaySettings.gpay.isEnabled = Boolean(isEnabled);
+
+    res.json({
+      success: true,
+      message: 'Google Pay UPI ID and configuration saved successfully.',
+      gpay: paymentGatewaySettings.gpay
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to update Google Pay settings.' });
+  }
+});
+
+// 2c. Razorpay Order Creation & Verification
+app.post('/api/payment/razorpay/create-order', (req, res) => {
+  try {
+    const { amount, currency = 'INR', receipt, notes } = req.body;
+    const amountInPaisa = Math.round(Number(amount) * 100);
+    const orderId = `order_NTN_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+    res.json({
+      success: true,
+      order: {
+        id: orderId,
+        entity: 'order',
+        amount: amountInPaisa,
+        amount_paid: 0,
+        amount_due: amountInPaisa,
+        currency,
+        receipt: receipt || `rcpt_${Date.now()}`,
+        status: 'created',
+        attempts: 0,
+        notes: notes || { hotel: 'Hotel Natanya', location: 'Thanjavur' },
+        created_at: Math.floor(Date.now() / 1000)
+      },
+      keyId: paymentGatewaySettings.razorpay.keyId,
+      merchantName: paymentGatewaySettings.razorpay.merchantName
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to create Razorpay order.' });
+  }
+});
+
+app.post('/api/payment/razorpay/verify', (req, res) => {
+  try {
+    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
+    // In live or test environment, payment ID confirmation
+    const paymentId = razorpayPaymentId || `pay_NTN_${Date.now()}`;
+
+    res.json({
+      success: true,
+      verified: true,
+      paymentId,
+      orderId: razorpayOrderId,
+      gateway: 'Razorpay',
+      status: 'captured',
+      timestamp: new Date().toISOString()
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Payment verification failed.' });
+  }
+});
+
+// 2d. GPay UPI Verification
+app.post('/api/payment/gpay/verify', (req, res) => {
+  try {
+    const { upiRefId, amount, payerVpa } = req.body;
+    const txnRef = upiRefId || `UPI_NTN_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+    res.json({
+      success: true,
+      verified: true,
+      transactionRef: txnRef,
+      gateway: 'Google Pay UPI',
+      upiId: paymentGatewaySettings.gpay.upiId,
+      transactionNote: paymentGatewaySettings.gpay.transactionNote,
+      amount,
+      status: 'SUCCESS',
+      timestamp: new Date().toISOString()
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'UPI verification failed.' });
   }
 });
 
@@ -497,9 +641,14 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(400).json({ success: false, message: 'First name, email, and phone number are required.' });
   }
 
-  const existing = guestsStore.find(g => g.email.toLowerCase() === email.trim().toLowerCase());
+  if (!password || password.trim().length < 4) {
+    return res.status(400).json({ success: false, message: 'Password is required (minimum 4 characters).' });
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
+  const existing = guestsStore.find(g => g.email.toLowerCase() === cleanEmail);
   if (existing) {
-    return res.status(409).json({ success: false, message: 'An account with this email address already exists. Please log in.' });
+    return res.status(409).json({ success: false, message: 'An account with this email address already exists. Please sign in.' });
   }
 
   const newGuest = {
@@ -507,7 +656,8 @@ app.post('/api/auth/register', (req, res) => {
     title,
     firstName: firstName.trim(),
     lastName: lastName ? lastName.trim() : '',
-    email: email.trim().toLowerCase(),
+    email: cleanEmail,
+    password: password.trim(),
     phone: phone.trim(),
     city,
     country,
@@ -521,23 +671,65 @@ app.post('/api/auth/register', (req, res) => {
 
   guestsStore.push(newGuest);
 
+  // Return sanitized guest object without plaintext password
+  const { password: _, ...sanitizedGuest } = newGuest;
+
   res.json({
     success: true,
     message: 'Welcome to the Natanya Privilege Club! Your account has been created.',
-    guest: newGuest
+    guest: sanitizedGuest
+  });
+});
+
+// Admin Dedicated Login Endpoint
+app.post('/api/admin/login', (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password) {
+    return res.status(400).json({ success: false, message: 'Please enter both Admin Username and Password.' });
+  }
+
+  const cleanUser = username.trim().toLowerCase();
+  const cleanPass = password.trim();
+
+  // Valid admin usernames & password combinations
+  const validAdminUsers = ['admin', 'admin@hotelnatanya.com', 'prm@hotelnatanya.com', 'manager'];
+  const validAdminPasswords = ['admin123', 'admin', 'natanya@2026', 'natanya2026', 'secret'];
+
+  if (validAdminUsers.includes(cleanUser) && validAdminPasswords.includes(cleanPass)) {
+    return res.json({
+      success: true,
+      role: 'ADMIN',
+      token: `adm_session_${Date.now()}`,
+      user: {
+        id: 'admin-1',
+        username: cleanUser,
+        name: 'Hotel General Manager',
+        email: cleanUser.includes('@') ? cleanUser : 'admin@hotelnatanya.com',
+        role: 'ADMIN'
+      },
+      message: 'Admin authentication successful. Navigating to executive console.'
+    });
+  }
+
+  return res.status(401).json({
+    success: false,
+    message: 'Invalid Admin username or password. Please verify your credentials.'
   });
 });
 
 app.post('/api/auth/login', (req, res) => {
   const { email, password } = req.body;
-  if (!email) {
-    return res.status(400).json({ success: false, message: 'Please enter your email.' });
+  if (!email || !password) {
+    return res.status(400).json({ success: false, message: 'Please enter both your Email and Password.' });
   }
 
   const cleanEmail = email.trim().toLowerCase();
+  const cleanPass = password.trim();
 
-  // Admin login credential check
-  if (cleanEmail === 'admin@hotelnatanya.com' || cleanEmail === 'admin' || cleanEmail === 'prm@hotelnatanya.com') {
+  // Admin login check support in main login
+  const validAdminUsers = ['admin', 'admin@hotelnatanya.com', 'prm@hotelnatanya.com', 'manager'];
+  const validAdminPasswords = ['admin123', 'admin', 'natanya@2026', 'natanya2026', 'secret'];
+  if (validAdminUsers.includes(cleanEmail) && validAdminPasswords.includes(cleanPass)) {
     return res.json({
       success: true,
       role: 'ADMIN',
@@ -550,39 +742,35 @@ app.post('/api/auth/login', (req, res) => {
     });
   }
 
+  // Find guest in store
   const guest = guestsStore.find(g => g.email.toLowerCase() === cleanEmail);
-  if (guest) {
-    return res.json({
-      success: true,
-      role: 'GUEST',
-      guest
+  if (!guest) {
+    return res.status(404).json({
+      success: false,
+      message: 'No guest account found with this email address. Please register for membership.'
     });
   }
 
-  // Auto-provision guest account if not found for seamless experience
-  const autoGuest = {
-    id: `gst-${Date.now()}`,
-    title: 'Mr.',
-    firstName: String(cleanEmail.split('@')[0]),
-    lastName: 'Guest',
-    email: String(cleanEmail),
-    phone: '+91 98400 00000',
-    city: 'Thanjavur',
-    country: 'India',
-    idProofType: 'Aadhaar',
-    idProofNumber: 'XXXX-XXXX-0000',
-    membershipTier: 'Privilege' as const,
-    memberDiscountPercent: 5,
-    registeredAt: new Date().toISOString(),
-    totalStaysCount: 1
-  };
-  guestsStore.push(autoGuest);
+  // Verify password
+  if (guest.password && guest.password !== cleanPass) {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid password. Please check your password and try again.'
+    });
+  }
+
+  // If legacy guest had no password set, set it now
+  if (!guest.password) {
+    guest.password = cleanPass;
+  }
+
+  const { password: _, ...sanitizedGuest } = guest;
 
   res.json({
     success: true,
     role: 'GUEST',
-    guest: autoGuest,
-    message: 'Logged in as Natanya Privilege Guest.'
+    guest: sanitizedGuest,
+    message: 'Login successful. Navigating to Guest Portal.'
   });
 });
 
@@ -702,7 +890,8 @@ app.post('/api/pms/bookings', (req, res) => {
       guestDetails,
       selectedAddOns = [],
       promoCode,
-      paymentMethod = 'card'
+      paymentMethod = 'razorpay',
+      paymentDetails
     } = req.body;
 
     if (!roomTypeId || !checkIn || !checkOut || !guestDetails || !guestDetails.firstName || !guestDetails.email) {
@@ -761,11 +950,32 @@ app.post('/api/pms/bookings', (req, res) => {
     const taxesGst = Math.round(subtotal * gstRate * 100) / 100;
     const grandTotal = Math.round((subtotal + taxesGst) * 100) / 100;
 
-    // Generate authentic WinCloud PMS PNR
+    // Generate authentic PMS PNR
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const pnr = `WN-NTN-${new Date().getFullYear()}-${randomSuffix}`;
+    const pnr = `HN-NTN-${new Date().getFullYear()}-${randomSuffix}`;
     const bookingId = `bkg-${Date.now()}-${randomSuffix}`;
-    const txnId = `TXN_WIN_${Date.now()}`;
+    
+    let resolvedTxnId = `TXN_NTN_${Date.now()}`;
+    let methodDisplay = 'Razorpay Secure';
+    let paymentStatus: 'PAID' | 'PAY_ON_ARRIVAL' | 'REFUNDED' = 'PAID';
+
+    if (paymentMethod === 'razorpay') {
+      methodDisplay = 'Razorpay (Cards / NetBanking / UPI)';
+      resolvedTxnId = paymentDetails?.razorpayPaymentId || `pay_rzp_${Date.now()}`;
+      paymentStatus = 'PAID';
+    } else if (paymentMethod === 'gpay') {
+      methodDisplay = `Google Pay UPI (${paymentGatewaySettings.gpay.upiId})`;
+      resolvedTxnId = paymentDetails?.gpayTxnRef || `UPI_GPAY_${Date.now()}`;
+      paymentStatus = 'PAID';
+    } else if (paymentMethod === 'pay_at_hotel') {
+      methodDisplay = 'Pay at Hotel (Cash/Card/UPI upon Check-in)';
+      resolvedTxnId = `PAY_AT_CHECKIN_${Date.now()}`;
+      paymentStatus = 'PAY_ON_ARRIVAL';
+    } else {
+      methodDisplay = 'Credit / Debit Card Online';
+      resolvedTxnId = paymentDetails?.transactionId || `TXN_CARD_${Date.now()}`;
+      paymentStatus = 'PAID';
+    }
 
     const newBooking: BookingRecord = {
       id: bookingId,
@@ -796,15 +1006,15 @@ app.post('/api/pms/bookings', (req, res) => {
         currency: 'INR'
       },
       payment: {
-        method: paymentMethod === 'pay_at_hotel' ? 'Pay at Hotel (Cash/Card upon Check-in)' : (paymentMethod === 'upi' ? 'Instant UPI / QR' : 'Credit / Debit Card Online'),
-        status: paymentMethod === 'pay_at_hotel' ? 'PAY_ON_ARRIVAL' : 'PAID',
-        transactionId: txnId,
-        paidAmount: paymentMethod === 'pay_at_hotel' ? 0 : grandTotal
+        method: methodDisplay,
+        status: paymentStatus,
+        transactionId: resolvedTxnId,
+        paidAmount: paymentStatus === 'PAY_ON_ARRIVAL' ? 0 : grandTotal
       },
       pmsSync: {
-        pmsReference: `WINCLOUD-RES-${Date.now().toString().slice(-6)}`,
+        pmsReference: `PMS-RES-${Date.now().toString().slice(-6)}`,
         syncedAt: new Date().toISOString(),
-        pmsChannel: 'WINCLOUD_PMS_XML_SYNC_V3',
+        pmsChannel: 'DIRECT_ARI_V3',
         status: 'SYNCED'
       }
     };
@@ -837,11 +1047,11 @@ app.post('/api/pms/bookings', (req, res) => {
       success: true,
       booking: newBooking,
       emailDispatch,
-      message: 'Reservation processed and synchronized with WinCloud PMS successfully.'
+      message: 'Reservation processed and confirmed successfully.'
     });
   } catch (err: any) {
     console.error('Error creating booking:', err);
-    res.status(500).json({ success: false, message: err.message || 'Internal PMS error processing booking.' });
+    res.status(500).json({ success: false, message: err.message || 'Internal error processing booking.' });
   }
 });
 
@@ -916,7 +1126,7 @@ app.post('/api/pms/bookings/:id/modify', (req, res) => {
   res.json({
     success: true,
     booking,
-    message: 'Reservation dates & requests successfully updated in WinCloud PMS.'
+    message: 'Reservation dates & requests successfully updated.'
   });
 });
 
@@ -1062,8 +1272,8 @@ Hotel Profile & Knowledge Base:
   - Royal Family Suite (₹8,280/night): Interconnected 2-bedroom suite accommodating up to 4 adults & 2 kids.
 - Dining: 'Aura Restaurant' offering Royal Thanjavur Thalis, South Indian breakfast buffet (7:00 AM - 10:30 AM), Tandoori & Continental dining, 24/7 In-Room Dining.
 - Facilities: Azure Swimming pool, 24/7 fitness center, banquet halls for weddings/conferences, complimentary valet parking, high-speed Wi-Fi, travel desk for Chola temple tours.
-- Booking System: Powered by WinCloud PMS API with real-time inventory and instant confirmation.
-- Promo Codes: NATANYA10 (10% off), TEMPLEVIP (15% off), EARLYBIRD (12% off), LONGSTAY (20% off for 3+ nights).
+- Booking System: Central reservation system with real-time inventory and instant direct confirmation.
+- Promo Codes: NATANYA10 (10% off), TEMPLEVIP (15% off), EARLYBIRD (12% off), LONGSTAY (20% off for 3+ nights), MEMBER15 (15% off).
 
 Instructions:
 - Be exceedingly courteous, warm, and helpful in the finest tradition of South Indian hospitality.

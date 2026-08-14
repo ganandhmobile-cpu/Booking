@@ -11,6 +11,7 @@ import { UserStayDashboard } from './components/UserStayDashboard';
 import { GuestSupportChat } from './components/GuestSupportChat';
 import { AmenitiesSection } from './components/AmenitiesSection';
 import { AdminPortal } from './components/AdminPortal';
+import { AdminLoginModal } from './components/AdminLoginModal';
 import { GuestAuthModal } from './components/GuestAuthModal';
 import { GuestProfileModal } from './components/GuestProfileModal';
 import { Footer } from './components/Footer';
@@ -18,7 +19,7 @@ import { Footer } from './components/Footer';
 import { RoomType, RatePlan, SearchParams, BookingRecord, GuestUser } from './types';
 import { CurrencyCode } from './utils/currency';
 import { ROOM_TYPES, PROMO_CODES } from './data/hotelData';
-import { ArrowLeft, Shield, Sparkles, Building2, User } from 'lucide-react';
+import { ArrowLeft, Shield, Sparkles, Building2, User, LogOut } from 'lucide-react';
 
 export default function App() {
   // Navigation & View States
@@ -35,6 +36,17 @@ export default function App() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isGuestAuthOpen, setIsGuestAuthOpen] = useState(false);
   const [isGuestProfileOpen, setIsGuestProfileOpen] = useState(false);
+  const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false);
+
+  // Authenticated Admin State with local storage persistence
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('natanya_admin_authenticated');
+      return saved === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Authenticated Guest State with local storage persistence
   const [guestUser, setGuestUser] = useState<GuestUser | null>(() => {
@@ -144,11 +156,26 @@ export default function App() {
     return false;
   };
 
+  // Admin Authentication Handlers
+  const handleAdminLoginSuccess = () => {
+    setIsAdminAuthenticated(true);
+    localStorage.setItem('natanya_admin_authenticated', 'true');
+    setIsAdminLoginOpen(false);
+    setCurrentView('admin');
+  };
+
+  const handleAdminLogout = () => {
+    setIsAdminAuthenticated(false);
+    localStorage.removeItem('natanya_admin_authenticated');
+    setCurrentView('home');
+  };
+
   // Guest Authentication Handlers
   const handleGuestLoginSuccess = (guest: GuestUser) => {
     setGuestUser(guest);
     localStorage.setItem('natanya_guest_user', JSON.stringify(guest));
     setIsGuestAuthOpen(false);
+    setIsGuestProfileOpen(true); // Direct navigation to guest dashboard on validation
     
     // Auto apply member discount if no other promo is active
     if (!appliedPromo) {
@@ -215,6 +242,8 @@ export default function App() {
         setActiveTab={setActiveTab}
         currentView={currentView}
         setCurrentView={setCurrentView}
+        isAdminAuthenticated={isAdminAuthenticated}
+        onOpenAdminLogin={() => setIsAdminLoginOpen(true)}
         guestUser={guestUser}
         onOpenGuestAuth={() => setIsGuestAuthOpen(true)}
         onOpenGuestProfile={() => setIsGuestProfileOpen(true)}
@@ -248,13 +277,22 @@ export default function App() {
               </button>
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-100/80 border border-amber-300 text-amber-900 text-xs font-semibold">
                 <Shield className="w-3.5 h-3.5 text-amber-700" />
-                <span>Hotel Administration Mode</span>
+                <span>Hotel Administration Mode (Authenticated)</span>
               </div>
             </div>
 
-            <div className="text-right">
-              <p className="text-xs font-bold text-[#5A5A40] uppercase tracking-wider">Hotel Natanya Backoffice</p>
-              <p className="text-[11px] text-[#7A7A72]">WinCloud PMS API v3.4 • Live In-Memory Master Store</p>
+            <div className="flex items-center gap-4">
+              <div className="text-right hidden sm:block">
+                <p className="text-xs font-bold text-[#5A5A40] uppercase tracking-wider">Hotel Natanya Backoffice</p>
+                <p className="text-[11px] text-[#7A7A72]">Central Property Management • Live Master Store</p>
+              </div>
+              <button
+                onClick={handleAdminLogout}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Exit Admin</span>
+              </button>
             </div>
           </div>
 
@@ -267,6 +305,7 @@ export default function App() {
                 setLatestBooking(emailData);
                 setIsEmailViewerOpen(true);
               }}
+              onLogout={handleAdminLogout}
             />
           </div>
         </div>
@@ -287,7 +326,7 @@ export default function App() {
             loading={loadingRooms}
           />
 
-          {/* Real-time Rooms Availability Calendar Section */}
+          {/* Rooms Availability Calendar Section */}
           <div id="availability-calendar-section" className="py-12 bg-[#F5F2ED] border-y border-[#E5E2D9]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="mb-6">
@@ -296,10 +335,10 @@ export default function App() {
                   <span>Direct Property Connectivity</span>
                 </div>
                 <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2D2D2A]">
-                  Real-Time Room Availability & Live Rates
+                  Rooms Availability & Rates
                 </h2>
                 <p className="text-xs sm:text-sm text-[#7A7A72] mt-1 max-w-3xl">
-                  Inspect day-by-day availability and direct PMS tariff pricing. Select any date range to dynamically update your reservation inquiry or book instantly.
+                  Inspect day-by-day availability and direct tariff pricing. Select any date range to dynamically update your reservation inquiry or book instantly.
                 </p>
               </div>
 
@@ -346,6 +385,13 @@ export default function App() {
         }}
         onOpenDashboard={() => setIsDashboardOpen(true)}
         onOpenChat={() => setIsChatOpen(true)}
+      />
+
+      {/* Admin Executive Login Modal */}
+      <AdminLoginModal
+        isOpen={isAdminLoginOpen}
+        onClose={() => setIsAdminLoginOpen(false)}
+        onLoginSuccess={handleAdminLoginSuccess}
       />
 
       {/* Guest Authentication Modal (Sign In / Register) */}

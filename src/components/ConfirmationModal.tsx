@@ -82,12 +82,12 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </h3>
           <p className="text-xs sm:text-sm text-[#E5E2D9]/90 mt-1 max-w-md mx-auto">
             Thank you, {booking.guestDetails.title} {booking.guestDetails.firstName} {booking.guestDetails.lastName}. 
-            Your booking is locked in WinCloud PMS.
+            Your booking is locked and confirmed.
           </p>
 
           {/* Official PNR Box */}
           <div className="mt-4 inline-flex items-center gap-3 bg-[#2D2D22] border border-[#5A5A40] px-5 py-2 rounded-xl shadow-inner">
-            <span className="text-xs text-[#D4A373] font-semibold uppercase tracking-wider">WinCloud PMS PNR:</span>
+            <span className="text-xs text-[#D4A373] font-semibold uppercase tracking-wider">Booking PNR:</span>
             <span className="font-mono text-base sm:text-lg font-bold text-[#FAF9F6] tracking-widest">{booking.pnr}</span>
           </div>
         </div>

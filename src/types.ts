@@ -126,18 +126,40 @@ export interface AdminPropertySettings {
   currency: string;
 }
 
+export interface RazorpayConfig {
+  keyId: string;
+  keySecret: string;
+  merchantName: string;
+  isEnabled: boolean;
+}
+
+export interface GPayConfig {
+  upiId: string;
+  merchantName: string;
+  transactionNote: string;
+  isEnabled: boolean;
+}
+
+export interface PaymentGatewaySettings {
+  razorpay: RazorpayConfig;
+  gpay: GPayConfig;
+}
+
 export interface PaymentDetails {
-  method: 'card' | 'upi' | 'netbanking' | 'pay_at_hotel';
+  method: 'razorpay' | 'gpay' | 'card' | 'upi' | 'pay_at_hotel';
   cardNumber?: string;
   cardHolder?: string;
   expiry?: string;
   upiId?: string;
   bankName?: string;
+  razorpayPaymentId?: string;
+  razorpayOrderId?: string;
+  gpayTxnRef?: string;
 }
 
 export interface BookingRecord {
   id: string;
-  pnr: string; // WinCloud PMS PNR Code
+  pnr: string; // Booking Reference PNR Code
   createdAt: string;
   status: 'CONFIRMED' | 'MODIFIED' | 'CANCELLED' | 'CHECKED_IN' | 'COMPLETED';
   roomTypeId: string;

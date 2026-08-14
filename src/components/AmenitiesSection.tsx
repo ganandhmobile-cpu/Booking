@@ -79,7 +79,7 @@ export const AmenitiesSection: React.FC<AmenitiesSectionProps> = ({
             <div className="lg:col-span-6 relative">
               <div className="relative rounded-3xl overflow-hidden border border-[#D4A373]/40 shadow-xl">
                 <img
-                  src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80"
+                  src="https://hotelnatanya.com/wp-content/uploads/2026/06/HNRoom02.jpg"
                   alt="Aura Restaurant at Hotel Natanya"
                   referrerPolicy="no-referrer"
                   className="w-full h-96 object-cover"

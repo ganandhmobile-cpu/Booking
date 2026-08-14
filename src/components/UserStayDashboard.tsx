@@ -118,7 +118,7 @@ export const UserStayDashboard: React.FC<UserStayDashboardProps> = ({
 
       const data = await res.json();
       if (data.success) {
-        setUpdateMessage('Reservation successfully updated in WinCloud PMS!');
+        setUpdateMessage('Reservation successfully updated!');
         setSelectedBooking(data.booking);
         fetchBookings(searchQuery);
         setTimeout(() => {
@@ -220,7 +220,7 @@ export const UserStayDashboard: React.FC<UserStayDashboardProps> = ({
               <Search className="w-4 h-4 text-[#A3A398] absolute left-3 top-3" />
               <input
                 type="text"
-                placeholder="Search by WinCloud PNR (e.g. WN-NTN-2026-8942) or Guest Email..."
+                placeholder="Search by Booking PNR (e.g. WN-NTN-2026-8942) or Guest Email..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 bg-[#38382A] border border-[#5A5A40] rounded-xl text-xs text-[#FAF9F6] placeholder-[#A3A398] focus:outline-none focus:border-[#D4A373] font-medium"
@@ -240,7 +240,7 @@ export const UserStayDashboard: React.FC<UserStayDashboardProps> = ({
           {loading ? (
             <div className="py-20 text-center text-[#7A7A72] text-sm">
               <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#5A5A40] mb-2" />
-              <span>Fetching synchronized reservations from WinCloud PMS...</span>
+              <span>Fetching synchronized reservations...</span>
             </div>
           ) : bookings.length === 0 ? (
             <div className="py-16 text-center text-[#7A7A72]">
@@ -320,7 +320,7 @@ export const UserStayDashboard: React.FC<UserStayDashboardProps> = ({
                         </span>
                       </div>
                       <p className="text-xs text-[#7A7A72] mt-0.5">
-                        PNR: <strong className="font-mono text-[#2D2D2A]">{selectedBooking.pnr}</strong> • WinCloud PMS Channel ID: {selectedBooking.pmsSync.pmsReference}
+                        PNR: <strong className="font-mono text-[#2D2D2A]">{selectedBooking.pnr}</strong> • Reference: {selectedBooking.pmsSync.pmsReference}
                       </p>
                     </div>
 
@@ -441,7 +441,7 @@ export const UserStayDashboard: React.FC<UserStayDashboardProps> = ({
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-[#E5E2D9]">
             <h4 className="font-serif text-xl font-bold text-[#2D2D2A]">Modify Reservation Dates</h4>
             <p className="text-xs text-[#7A7A72]">
-              Updating dates will automatically recalculate tariffs and synchronize with WinCloud PMS.
+              Updating dates will automatically recalculate tariffs and synchronize your reservation.
             </p>
 
             {updateMessage && (
@@ -495,7 +495,7 @@ export const UserStayDashboard: React.FC<UserStayDashboardProps> = ({
                 disabled={isUpdating}
                 className="px-4 py-2 bg-[#D4A373] hover:bg-[#C39262] text-white rounded-lg text-xs font-bold transition-colors"
               >
-                {isUpdating ? 'Synchronizing...' : 'Save & Sync PMS'}
+                {isUpdating ? 'Updating...' : 'Save & Update Reservation'}
               </button>
             </div>
           </div>
