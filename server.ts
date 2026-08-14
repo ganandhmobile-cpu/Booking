@@ -19,213 +19,6 @@ let hotelContactState: typeof HOTEL_CONTACT = JSON.parse(JSON.stringify(HOTEL_CO
 let promoCodesState = { ...PROMO_CODES };
 let addOnsState = JSON.parse(JSON.stringify(ADD_ONS));
 
-// -------------------------------------------------------------
-// ROOM TARIFF SOURCE MANAGEMENT: 'API' vs 'LOCAL'
-// -------------------------------------------------------------
-// 'API': Room tariffs (base, discounted, rate plans) fetched from PMS API ARI dynamic feed
-// 'LOCAL': Room tariffs loaded from locally stored manual tariff configured in Admin
-// 'AVAILABILITY': Room availability counts & calendar status are ALWAYS 100% from API!
-let tariffSourceState: 'API' | 'LOCAL' = 'API';
-
-// Local Stored Manual Tariffs (Rack / Frontdesk Manual Rates configured in Admin)
-let localRoomTariffsStore: Record<string, { basePrice: number; discountedPrice?: number; ratePlans: any[] }> = {
-  'deluxe-double': {
-    basePrice: 3600,
-    discountedPrice: 3240,
-    ratePlans: [
-      {
-        id: 'dlx-dbl-ep',
-        code: 'EP',
-        name: 'Room Only (Best Flexible Rate)',
-        description: 'Accommodation only with full access to pool & fitness center.',
-        pricePerNight: 3240,
-        inclusions: ['Complimentary High-speed Wi-Fi', 'Valet Parking', 'Access to Swimming Pool & Gym', 'Free Cancellation up to 24h prior'],
-        cancellationPolicy: 'Free cancellation up to 24 hours before check-in (2:00 PM IST).'
-      },
-      {
-        id: 'dlx-dbl-cp',
-        code: 'CP',
-        name: 'Bed & Breakfast (Continental Plan)',
-        description: 'Includes extensive buffet breakfast at Aura restaurant.',
-        pricePerNight: 3750,
-        isPopular: true,
-        inclusions: ['Gourmet Buffet Breakfast at Aura Restaurant', 'Complimentary High-speed Wi-Fi', 'Valet Parking', 'Free Cancellation up to 24h prior'],
-        cancellationPolicy: 'Free cancellation up to 24 hours before check-in.'
-      },
-      {
-        id: 'dlx-dbl-map',
-        code: 'MAP',
-        name: 'Half Board (Breakfast + Royal Dinner)',
-        description: 'Breakfast buffet and chef curated 4-course dinner each evening.',
-        pricePerNight: 4750,
-        inclusions: ['Buffet Breakfast & Dinner at Aura', 'Welcome Drink on Arrival', 'Station Pick-up Assistance', 'High-speed Wi-Fi'],
-        cancellationPolicy: 'Free cancellation up to 48 hours prior to check-in.'
-      }
-    ]
-  },
-  'deluxe-single': {
-    basePrice: 2900,
-    discountedPrice: 2610,
-    ratePlans: [
-      {
-        id: 'dlx-sgl-ep',
-        code: 'EP',
-        name: 'Room Only',
-        description: 'Single occupancy room rate with standard amenities.',
-        pricePerNight: 2610,
-        inclusions: ['High-speed Wi-Fi', 'Free Valet Parking', 'Free cancellation up to 24h prior'],
-        cancellationPolicy: 'Free cancellation up to 24 hours prior to check-in.'
-      },
-      {
-        id: 'dlx-sgl-cp',
-        code: 'CP',
-        name: 'Bed & Breakfast (Continental Plan)',
-        description: 'Includes hot gourmet breakfast buffet each morning.',
-        pricePerNight: 3000,
-        isPopular: true,
-        inclusions: ['Buffet Breakfast at Aura Restaurant', 'High-speed Wi-Fi', 'Fitness Center Access'],
-        cancellationPolicy: 'Free cancellation up to 24 hours prior to check-in.'
-      }
-    ]
-  },
-  'executive-double': {
-    basePrice: 4500,
-    discountedPrice: 4050,
-    ratePlans: [
-      {
-        id: 'exe-dbl-ep',
-        code: 'EP',
-        name: 'Executive Room Only',
-        description: 'Room accommodation with executive floor privileges.',
-        pricePerNight: 4050,
-        inclusions: ['High-speed Wi-Fi', 'Complimentary Valet Parking', 'Evening Turn-down Service'],
-        cancellationPolicy: 'Free cancellation up to 24 hours before check-in.'
-      },
-      {
-        id: 'exe-dbl-cp',
-        code: 'CP',
-        name: 'Executive Bed & Breakfast',
-        description: 'Includes chef-curated buffet breakfast + welcome high tea.',
-        pricePerNight: 4650,
-        isPopular: true,
-        inclusions: ['Buffet Breakfast at Aura', 'Welcome Drink & Fruit Basket', 'High-Speed Wi-Fi', 'Free Cancellation up to 24h prior'],
-        cancellationPolicy: 'Free cancellation up to 24 hours prior to check-in.'
-      },
-      {
-        id: 'exe-dbl-map',
-        code: 'MAP',
-        name: 'Executive Gourmet Half Board',
-        description: 'Includes gourmet breakfast and dinner buffet at Aura.',
-        pricePerNight: 5750,
-        inclusions: ['Breakfast & Dinner for 2', 'One-way Railway Station Transfer', 'Executive Lounge Access'],
-        cancellationPolicy: 'Free cancellation up to 48 hours prior to check-in.'
-      }
-    ]
-  },
-  'executive-single': {
-    basePrice: 3900,
-    discountedPrice: 3510,
-    ratePlans: [
-      {
-        id: 'exe-sgl-cp',
-        code: 'CP',
-        name: 'Executive Breakfast Plan',
-        description: 'Single guest rate with buffet breakfast & laundry credit.',
-        pricePerNight: 3800,
-        isPopular: true,
-        inclusions: ['Breakfast Buffet at Aura', 'Complimentary 2-piece Laundry per day', 'Early Check-in Subject to Availability'],
-        cancellationPolicy: 'Free cancellation up to 24 hours before check-in.'
-      }
-    ]
-  },
-  'luxury-suite': {
-    basePrice: 8000,
-    discountedPrice: 7200,
-    ratePlans: [
-      {
-        id: 'lux-ste-cp',
-        code: 'CP',
-        name: 'Suite Experience with Gourmet Breakfast',
-        description: 'Includes champagne breakfast in bed or Aura buffet, plus VIP transfers.',
-        pricePerNight: 7200,
-        isPopular: true,
-        inclusions: ['Breakfast in Suite or Restaurant', 'Complimentary Thanjavur Junction Transfer', 'Late Check-out until 3:00 PM', 'Free Cancellation up to 48h prior'],
-        cancellationPolicy: 'Free cancellation up to 48 hours prior to check-in.'
-      },
-      {
-        id: 'lux-ste-map',
-        code: 'MAP',
-        name: 'Royal Heritage Suite Package (Breakfast + Chef Dinner)',
-        description: 'Includes full breakfast, candlelit dinner for 2 at Aura, and guided Big Temple tour.',
-        pricePerNight: 9200,
-        inclusions: ['Breakfast and 5-Course Dinner for 2', 'Brihadeeswara Temple Guided Tour with Private Guide', 'Roundtrip Station Transfers', 'Complimentary Spa Therapy for 2'],
-        cancellationPolicy: 'Free cancellation up to 48 hours prior to check-in.'
-      }
-    ]
-  },
-  'family-suite': {
-    basePrice: 8800,
-    discountedPrice: 7920,
-    ratePlans: [
-      {
-        id: 'fam-ste-cp',
-        code: 'CP',
-        name: 'Family Bed & Breakfast Plan',
-        description: 'Buffet breakfast for up to 4 guests at Aura Restaurant.',
-        pricePerNight: 7920,
-        isPopular: true,
-        inclusions: ['Buffet Breakfast for 4 Guests', 'Complimentary Kids Meals under 6', 'High-Speed Wi-Fi', 'Free Cancellation up to 48h prior'],
-        cancellationPolicy: 'Free cancellation up to 48 hours prior to check-in.'
-      }
-    ]
-  }
-};
-
-// API Live Feed Dynamic Tariffs (synced from PMS ARI channel feed)
-let apiRoomTariffsStore: Record<string, { basePrice: number; discountedPrice?: number; ratePlans: any[] }> = {};
-INITIAL_ROOMS.forEach(r => {
-  apiRoomTariffsStore[r.id] = {
-    basePrice: r.basePrice,
-    discountedPrice: r.discountedPrice,
-    ratePlans: JSON.parse(JSON.stringify(r.ratePlans))
-  };
-});
-
-// Helper function to resolve room pricing according to active tariffSource setting ('API' or 'LOCAL')
-function getEffectiveRoomPricing(room: RoomType) {
-  const localData = localRoomTariffsStore[room.id] || {
-    basePrice: room.basePrice,
-    discountedPrice: room.discountedPrice,
-    ratePlans: JSON.parse(JSON.stringify(room.ratePlans))
-  };
-  const apiData = apiRoomTariffsStore[room.id] || {
-    basePrice: room.basePrice,
-    discountedPrice: room.discountedPrice,
-    ratePlans: JSON.parse(JSON.stringify(room.ratePlans))
-  };
-
-  if (tariffSourceState === 'LOCAL') {
-    return {
-      basePrice: localData.basePrice,
-      discountedPrice: localData.discountedPrice,
-      ratePlans: localData.ratePlans,
-      tariffSource: 'LOCAL' as const,
-      localTariff: localData,
-      apiTariff: apiData
-    };
-  }
-
-  // Default: 'API' (From API feed)
-  return {
-    basePrice: apiData.basePrice,
-    discountedPrice: apiData.discountedPrice,
-    ratePlans: apiData.ratePlans,
-    tariffSource: 'API' as const,
-    localTariff: localData,
-    apiTariff: apiData
-  };
-}
-
 let pmsConfigState = {
   apiUrl: 'https://api.wincloudpms.com/v3/ari/HTL-NATANYA-TN-613007',
   propertyCode: 'HTL-NATANYA-TN-613007',
@@ -234,8 +27,7 @@ let pmsConfigState = {
   autoSyncIntervalMin: 5,
   syncStatus: 'CONNECTED',
   lastSyncTime: new Date().toISOString(),
-  latencyMs: 22,
-  tariffSource: 'API' as 'API' | 'LOCAL'
+  latencyMs: 22
 };
 
 let propertyTaxSettings = {
@@ -386,19 +178,12 @@ app.get('/api/pms/status', (req, res) => {
     lastSynced: pmsConfigState.lastSyncTime || new Date().toISOString(),
     totalActiveBookings: bookingsStore.filter(b => b.status === 'CONFIRMED' || b.status === 'CHECKED_IN').length,
     availableRoomsTotal: totalInventory,
-    tariffSource: tariffSourceState,
-    availabilitySource: 'API',
-    roomsByCategory: roomsInventory.map(r => {
-      const pricing = getEffectiveRoomPricing(r);
-      return {
-        name: r.name,
-        code: r.code,
-        available: r.availableCount, // Always from API
-        basePrice: pricing.basePrice,
-        discountedPrice: pricing.discountedPrice,
-        tariffSource: tariffSourceState
-      };
-    })
+    roomsByCategory: roomsInventory.map(r => ({
+      name: r.name,
+      code: r.code,
+      available: r.availableCount,
+      basePrice: r.basePrice
+    }))
   });
 });
 
@@ -407,124 +192,37 @@ app.get('/api/pms/settings', (req, res) => {
   res.json({
     success: true,
     contact: hotelContactState,
-    pmsConfig: { ...pmsConfigState, tariffSource: tariffSourceState },
-    taxSettings: propertyTaxSettings,
-    tariffSource: tariffSourceState,
-    availabilitySource: 'API'
+    pmsConfig: pmsConfigState,
+    taxSettings: propertyTaxSettings
   });
 });
 
 app.put('/api/pms/settings', (req, res) => {
   try {
-    const { contact, pmsConfig, taxSettings, tariffSource } = req.body;
+    const { contact, pmsConfig, taxSettings } = req.body;
     if (contact) {
       hotelContactState = { ...hotelContactState, ...contact };
     }
     if (pmsConfig) {
-      if (pmsConfig.tariffSource && (pmsConfig.tariffSource === 'API' || pmsConfig.tariffSource === 'LOCAL')) {
-        tariffSourceState = pmsConfig.tariffSource;
-      }
       pmsConfigState = { 
         ...pmsConfigState, 
         ...pmsConfig,
-        tariffSource: tariffSourceState,
         lastSyncTime: new Date().toISOString()
       };
-    }
-    if (tariffSource && (tariffSource === 'API' || tariffSource === 'LOCAL')) {
-      tariffSourceState = tariffSource;
-      pmsConfigState.tariffSource = tariffSource;
     }
     if (taxSettings) {
       propertyTaxSettings = { ...propertyTaxSettings, ...taxSettings };
     }
     res.json({
       success: true,
-      message: 'Property settings, PMS configuration and tariff source updated successfully.',
+      message: 'Property settings and PMS configuration updated successfully.',
       contact: hotelContactState,
-      pmsConfig: { ...pmsConfigState, tariffSource: tariffSourceState },
-      taxSettings: propertyTaxSettings,
-      tariffSource: tariffSourceState
+      pmsConfig: pmsConfigState,
+      taxSettings: propertyTaxSettings
     });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Failed to update settings.' });
   }
-});
-
-// 2a. Tariff Source Switcher API (API vs LOCAL)
-app.get('/api/pms/tariff-source', (req, res) => {
-  res.json({
-    success: true,
-    tariffSource: tariffSourceState,
-    availabilitySource: 'API',
-    message: `Room tariff is currently displayed ${tariffSourceState === 'API' ? 'from API (Live Feed)' : 'from Local (Stored Manual Tariff)'}. Availability is 100% from API.`
-  });
-});
-
-app.put('/api/pms/tariff-source', (req, res) => {
-  const { tariffSource } = req.body;
-  if (tariffSource !== 'API' && tariffSource !== 'LOCAL') {
-    return res.status(400).json({ 
-      success: false, 
-      message: 'Invalid tariff source. Must be "API" or "LOCAL".' 
-    });
-  }
-  tariffSourceState = tariffSource;
-  pmsConfigState.tariffSource = tariffSource;
-  res.json({
-    success: true,
-    tariffSource: tariffSourceState,
-    availabilitySource: 'API',
-    message: `Room tariff is now displayed ${tariffSourceState === 'API' ? 'from API (Live Feed)' : 'from Local (Stored Manual Tariff)'}. Room availability remains 100% from API.`
-  });
-});
-
-// 2b. Tariff Comparison & Local Tariff Updates
-app.get('/api/pms/admin/tariff-comparison', (req, res) => {
-  const comparison = roomsInventory.map(room => {
-    const pricing = getEffectiveRoomPricing(room);
-    return {
-      id: room.id,
-      name: room.name,
-      code: room.code,
-      category: room.category,
-      availableCount: room.availableCount, // Always from API
-      activeTariffSource: tariffSourceState,
-      activeBasePrice: pricing.basePrice,
-      activeDiscountedPrice: pricing.discountedPrice,
-      localTariff: pricing.localTariff,
-      apiTariff: pricing.apiTariff
-    };
-  });
-
-  res.json({
-    success: true,
-    tariffSource: tariffSourceState,
-    availabilitySource: 'API',
-    rooms: comparison
-  });
-});
-
-app.put('/api/pms/admin/rooms/:id/local-tariff', (req, res) => {
-  const { id } = req.params;
-  const { basePrice, discountedPrice, ratePlans } = req.body;
-  const room = roomsInventory.find(r => r.id === id);
-  if (!room) {
-    return res.status(404).json({ success: false, message: 'Room category not found.' });
-  }
-
-  localRoomTariffsStore[id] = {
-    basePrice: Number(basePrice) || room.basePrice,
-    discountedPrice: discountedPrice ? Number(discountedPrice) : undefined,
-    ratePlans: Array.isArray(ratePlans) ? ratePlans : localRoomTariffsStore[id]?.ratePlans || room.ratePlans
-  };
-
-  res.json({
-    success: true,
-    message: `Local stored tariff for ${room.name} saved.`,
-    localTariff: localRoomTariffsStore[id],
-    tariffSource: tariffSourceState
-  });
 });
 
 // 2b. Payment Gateways API: Fetch & Update Configuration
@@ -686,7 +384,7 @@ app.post('/api/pms/test-endpoint', (req, res) => {
   }, 300);
 });
 
-// 4. Fetch Room Availability & Rates (Dynamic based on tariffSource setting: API vs LOCAL)
+// 4. Fetch Room Availability & Rates (Dynamic)
 app.get('/api/pms/rooms', (req, res) => {
   const { checkIn, checkOut, adults = '2', children = '0', rooms = '1', promoCode } = req.query;
 
@@ -702,31 +400,18 @@ app.get('/api/pms/rooms', (req, res) => {
   const promo = promoCode ? promoCodesState[(promoCode as string).toUpperCase()] : null;
   const discountPercent = promo ? promo.discountPercent : 0;
 
-  // Clone and enrich rooms with dynamic calculated rate plans and promo discounts based on selected tariffSource
+  // Clone and enrich rooms with dynamic calculated rate plans and promo discounts
   const enrichedRooms = roomsInventory.map(room => {
-    // Pricing is resolved from API or Local Stored Tariff according to tariffSourceState
-    const pricing = getEffectiveRoomPricing(room);
-    const effectiveBasePrice = pricing.basePrice;
-    const effectiveDiscountedPrice = pricing.discountedPrice;
-    const effectiveRatePlans = pricing.ratePlans;
-
-    const effectiveDiscount = discountPercent > 0 ? discountPercent : (effectiveDiscountedPrice ? Math.round((1 - (effectiveDiscountedPrice / effectiveBasePrice)) * 100) : 0);
-    const calculatedBase = discountPercent > 0 ? Math.round(effectiveBasePrice * (1 - discountPercent / 100)) : (effectiveDiscountedPrice || effectiveBasePrice);
+    const effectiveDiscount = discountPercent > 0 ? discountPercent : (room.discountedPrice ? Math.round((1 - (room.discountedPrice / room.basePrice)) * 100) : 0);
+    const calculatedBase = discountPercent > 0 ? Math.round(room.basePrice * (1 - discountPercent / 100)) : (room.discountedPrice || room.basePrice);
 
     return {
       ...room,
-      basePrice: effectiveBasePrice,
-      discountedPrice: effectiveDiscountedPrice,
-      tariffSource: tariffSourceState,
-      availabilitySource: 'API',
-      availableCount: room.availableCount, // ALWAYS FROM API
-      localTariff: pricing.localTariff,
-      apiTariff: pricing.apiTariff,
       appliedPromo: promo ? promo.label : undefined,
       discountPercent: effectiveDiscount,
       calculatedBasePerNight: calculatedBase,
       totalForNights: calculatedBase * nights,
-      ratePlans: effectiveRatePlans.map((rp: any) => {
+      ratePlans: room.ratePlans.map(rp => {
         const planPrice = discountPercent > 0 ? Math.round(rp.pricePerNight * (1 - discountPercent / 100)) : rp.pricePerNight;
         return {
           ...rp,
@@ -744,8 +429,6 @@ app.get('/api/pms/rooms', (req, res) => {
     nights,
     adults: adultCount,
     appliedPromo: promo || null,
-    tariffSource: tariffSourceState,
-    availabilitySource: 'API',
     rooms: enrichedRooms
   });
 });
@@ -770,7 +453,7 @@ app.get('/api/pms/calendar-rates', (req, res) => {
     // Weekend and seasonal peak rules
     const weekendMultiplier = isWeekend ? propertyTaxSettings.weekendPriceMultiplier : 1.0;
     
-    // Check if any bookings overlap with this date (API real-time availability calculation)
+    // Check if any bookings overlap with this date
     const bookedForDate = bookingsStore.filter(b => {
       if (b.status === 'CANCELLED') return false;
       return dateStr >= b.checkIn && dateStr < b.checkOut;
@@ -783,21 +466,19 @@ app.get('/api/pms/calendar-rates', (req, res) => {
     let originalRate = 3100;
 
     if (selectedRoom) {
-      const pricing = getEffectiveRoomPricing(selectedRoom);
       const roomBooked = bookedForDate.filter(b => b.roomTypeId === selectedRoom.id).reduce((acc, b) => acc + b.roomsCount, 0);
       const roomAvail = Math.max(0, selectedRoom.availableCount - roomBooked);
-      lowestRate = Math.round((pricing.discountedPrice || pricing.basePrice) * weekendMultiplier);
-      originalRate = pricing.basePrice;
+      lowestRate = Math.round((selectedRoom.discountedPrice || selectedRoom.basePrice) * weekendMultiplier);
+      originalRate = selectedRoom.basePrice;
     }
 
     const roomBreakdown = roomsInventory.map(r => {
-      const pricing = getEffectiveRoomPricing(r);
       const rBooked = bookedForDate.filter(b => b.roomTypeId === r.id).reduce((acc, b) => acc + b.roomsCount, 0);
       return {
         roomTypeId: r.id,
         roomName: r.name,
-        price: Math.round((pricing.discountedPrice || pricing.basePrice) * weekendMultiplier),
-        availableCount: Math.max(0, r.availableCount - rBooked) // Always computed from API bookings
+        price: Math.round((r.discountedPrice || r.basePrice) * weekendMultiplier),
+        availableCount: Math.max(0, r.availableCount - rBooked)
       };
     });
 
@@ -814,8 +495,8 @@ app.get('/api/pms/calendar-rates', (req, res) => {
       lowestRate,
       originalRate,
       currency: propertyTaxSettings.currency,
-      isAvailable: availableRooms > 0, // Always from API
-      availableRooms, // Always from API
+      isAvailable: availableRooms > 0,
+      availableRooms,
       minStay: isWeekend ? 1 : 1,
       peakTag,
       roomBreakdown
@@ -825,8 +506,6 @@ app.get('/api/pms/calendar-rates', (req, res) => {
   res.json({ 
     success: true, 
     calendar: dates,
-    tariffSource: tariffSourceState,
-    availabilitySource: 'API',
     pmsEndpoint: pmsConfigState.apiUrl,
     propertyCode: pmsConfigState.propertyCode,
     syncedAt: pmsConfigState.lastSyncTime
@@ -909,20 +588,7 @@ app.put('/api/pms/addons', (req, res) => {
 
 // 9. Admin: Room Inventory CRUD
 app.get('/api/pms/admin/rooms', (req, res) => {
-  const enriched = roomsInventory.map(r => {
-    const pricing = getEffectiveRoomPricing(r);
-    return {
-      ...r,
-      basePrice: pricing.basePrice,
-      discountedPrice: pricing.discountedPrice,
-      ratePlans: pricing.ratePlans,
-      tariffSource: tariffSourceState,
-      availabilitySource: 'API',
-      localTariff: pricing.localTariff,
-      apiTariff: pricing.apiTariff
-    };
-  });
-  res.json({ success: true, rooms: enriched, tariffSource: tariffSourceState, availabilitySource: 'API' });
+  res.json({ success: true, rooms: roomsInventory });
 });
 
 app.post('/api/pms/admin/rooms', (req, res) => {
@@ -945,19 +611,6 @@ app.post('/api/pms/admin/rooms', (req, res) => {
       }
     ];
   }
-
-  // Store initial local and API tariffs
-  localRoomTariffsStore[newRoom.id] = {
-    basePrice: Number(newRoom.basePrice),
-    discountedPrice: newRoom.discountedPrice ? Number(newRoom.discountedPrice) : undefined,
-    ratePlans: JSON.parse(JSON.stringify(newRoom.ratePlans))
-  };
-  apiRoomTariffsStore[newRoom.id] = {
-    basePrice: Number(newRoom.basePrice),
-    discountedPrice: newRoom.discountedPrice ? Number(newRoom.discountedPrice) : undefined,
-    ratePlans: JSON.parse(JSON.stringify(newRoom.ratePlans))
-  };
-
   roomsInventory.push(newRoom);
   res.json({ success: true, message: `Room category ${newRoom.name} added.`, room: newRoom });
 });
@@ -968,30 +621,7 @@ app.put('/api/pms/admin/rooms/:id', (req, res) => {
     return res.status(404).json({ success: false, message: 'Room category not found.' });
   }
   roomsInventory[idx] = { ...roomsInventory[idx], ...req.body };
-
-  // Update local tariff store if price fields provided
-  if (req.body.basePrice !== undefined || req.body.discountedPrice !== undefined || req.body.ratePlans !== undefined) {
-    localRoomTariffsStore[req.params.id] = {
-      basePrice: Number(req.body.basePrice !== undefined ? req.body.basePrice : roomsInventory[idx].basePrice),
-      discountedPrice: req.body.discountedPrice !== undefined ? Number(req.body.discountedPrice) : roomsInventory[idx].discountedPrice,
-      ratePlans: req.body.ratePlans || roomsInventory[idx].ratePlans
-    };
-  }
-
-  const pricing = getEffectiveRoomPricing(roomsInventory[idx]);
-  res.json({ 
-    success: true, 
-    message: `Room category ${roomsInventory[idx].name} updated.`, 
-    room: {
-      ...roomsInventory[idx],
-      basePrice: pricing.basePrice,
-      discountedPrice: pricing.discountedPrice,
-      ratePlans: pricing.ratePlans,
-      localTariff: pricing.localTariff,
-      apiTariff: pricing.apiTariff,
-      tariffSource: tariffSourceState
-    }
-  });
+  res.json({ success: true, message: `Room category ${roomsInventory[idx].name} updated.`, room: roomsInventory[idx] });
 });
 
 app.delete('/api/pms/admin/rooms/:id', (req, res) => {
