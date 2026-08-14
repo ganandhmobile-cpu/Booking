@@ -1,3 +1,9 @@
+export interface RoomTariffData {
+  basePrice: number;
+  discountedPrice?: number;
+  ratePlans: RatePlan[];
+}
+
 export interface RoomType {
   id: string;
   code: string;
@@ -5,18 +11,21 @@ export interface RoomType {
   category: 'Deluxe' | 'Executive' | 'Suite' | 'Family';
   tagline: string;
   description: string;
-  basePrice: number; // in INR
+  basePrice: number; // in INR (active effective price)
   discountedPrice?: number;
   maxAdults: number;
   maxChildren: number;
   bedType: string;
   roomSize: string; // e.g. "320 sq.ft / 30 sq.m"
   view: string;
-  availableCount: number;
+  availableCount: number; // Always from API
   images: string[];
   features: string[];
   amenities: string[];
   ratePlans: RatePlan[];
+  tariffSource?: 'API' | 'LOCAL';
+  localTariff?: RoomTariffData;
+  apiTariff?: RoomTariffData;
 }
 
 export interface RatePlan {
@@ -90,6 +99,7 @@ export interface PmsApiConfig {
   syncStatus: 'CONNECTED' | 'SYNCING' | 'DISCONNECTED';
   lastSyncTime: string;
   latencyMs: number;
+  tariffSource?: 'API' | 'LOCAL';
 }
 
 export interface CalendarRateDay {
@@ -124,6 +134,7 @@ export interface AdminPropertySettings {
   taxGstLuxuryPercent: number;
   weekendPriceMultiplier: number;
   currency: string;
+  tariffSource?: 'API' | 'LOCAL';
 }
 
 export interface RazorpayConfig {
