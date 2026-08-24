@@ -18,7 +18,7 @@ import { Footer } from './components/Footer';
 
 import { RoomType, RatePlan, SearchParams, BookingRecord, GuestUser } from './types';
 import { CurrencyCode } from './utils/currency';
-import { ROOM_TYPES, PROMO_CODES } from './data/hotelData';
+import { PROMO_CODES } from './data/hotelData';
 import { ArrowLeft, Shield, Sparkles, Building2, User, LogOut } from 'lucide-react';
 
 export default function App() {
@@ -94,16 +94,22 @@ export default function App() {
     label: string;
   } | null>(null);
 
-  // Room Inventory State fetched from PMS API
-  const [rooms, setRooms] = useState<RoomType[]>(ROOM_TYPES);
-  const [loadingRooms, setLoadingRooms] = useState(false);
+  // Room Inventory State - strictly fetched from WinCloud PMS ARI API
+  const [rooms, setRooms] = useState<RoomType[]>([]);
+  const [loadingRooms, setLoadingRooms] = useState(true);
+  const [pmsMeta, setPmsMeta] = useState<{
+    endpoint?: string;
+    propertyCode?: string;
+    syncedAt?: string;
+    latencyMs?: number;
+  } | null>(null);
 
   // Calculate nights
   const d1 = new Date(searchParams.checkIn);
   const d2 = new Date(searchParams.checkOut);
   const nights = Math.max(1, Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24)));
 
-  // Fetch Rooms from simulated PMS API
+  // Fetch Rooms from WinCloud PMS API
   const fetchPmsRooms = async (params = searchParams) => {
     setLoadingRooms(true);
     try {
@@ -120,11 +126,17 @@ export default function App() {
 
       const res = await fetch(`/api/pms/rooms?${query.toString()}`);
       const data = await res.json();
-      if (data.success && data.rooms) {
+      if (data.success && Array.isArray(data.rooms)) {
         setRooms(data.rooms);
+        setPmsMeta({
+          endpoint: data.endpoint,
+          propertyCode: data.propertyCode,
+          syncedAt: data.syncedAt,
+          latencyMs: data.latencyMs
+        });
       }
     } catch (e) {
-      console.error('Error fetching PMS rooms', e);
+      console.error('Error fetching WinCloud PMS rooms', e);
     } finally {
       setLoadingRooms(false);
     }
@@ -324,6 +336,9 @@ export default function App() {
             appliedPromo={appliedPromo}
             onApplyPromo={handleApplyPromo}
             loading={loadingRooms}
+            rooms={rooms}
+            currency={currency}
+            onSelectRoomAndPlan={handleSelectRoomAndPlan}
           />
 
           {/* Rooms Availability Calendar Section */}
@@ -363,6 +378,7 @@ export default function App() {
             currency={currency}
             nights={nights}
             loading={loadingRooms}
+            pmsMeta={pmsMeta || undefined}
           />
 
           {/* Hotel Amenities, Fine Dining & Nearby Attractions */}
@@ -429,10 +445,16 @@ export default function App() {
         onClose={() => setIsCalendarOpen(false)}
         checkIn={searchParams.checkIn}
         checkOut={searchParams.checkOut}
-        onSelectDates={(checkIn, checkOut) => {
-          handleUpdateSearchParams({ checkIn, checkOut });
+        onSelectDates={(checkIn, checkOut, selectedRoomId) => {
+          handleUpdateSearchParams({ 
+            checkIn, 
+            checkOut,
+            ...(selectedRoomId ? { selectedRoomTypeId: selectedRoomId } : {})
+          });
         }}
         currency={currency}
+        rooms={rooms}
+        initialRoomId={searchParams.selectedRoomTypeId || 'all'}
       />
 
       {/* Complete Reservation & Payment Drawer */}

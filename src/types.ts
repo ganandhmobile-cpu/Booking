@@ -2,13 +2,14 @@ export interface RoomType {
   id: string;
   code: string;
   name: string;
-  category: 'Deluxe' | 'Executive' | 'Suite' | 'Family';
+  category: 'Executive' | 'Premium' | 'Premium Suite' | 'Royal Suite' | 'Suite' | 'Deluxe' | 'Family' | string;
   tagline: string;
   description: string;
   basePrice: number; // in INR
   discountedPrice?: number;
   maxAdults: number;
   maxChildren: number;
+  maxOccupancy?: number; // Total capacity (adults + children)
   bedType: string;
   roomSize: string; // e.g. "320 sq.ft / 30 sq.m"
   view: string;
@@ -38,6 +39,7 @@ export interface SearchParams {
   rooms: number;
   promoCode?: string;
   categoryFilter?: string;
+  selectedRoomTypeId?: string;
 }
 
 export interface AddOnOption {
@@ -86,6 +88,9 @@ export interface PmsApiConfig {
   propertyCode: string;
   apiKey: string;
   channelCode: string;
+  requestorId?: string; // e.g. 'admin'
+  messagePassword?: string; // e.g. 'admin'
+  idContext?: string; // e.g. 'WINCLOUD'
   autoSyncIntervalMin: number;
   syncStatus: 'CONNECTED' | 'SYNCING' | 'DISCONNECTED';
   lastSyncTime: string;
@@ -201,6 +206,29 @@ export interface BookingRecord {
     pmsChannel: string;
     status: 'SYNCED' | 'PENDING';
   };
+  otaXmlDetails?: {
+    reservationXml?: string;
+    modifyXml?: string;
+    cancelXml?: string;
+    pmsEchoToken?: string;
+    pmsResId?: string;
+    channelResId?: string;
+  };
+}
+
+export interface WinCloudOtaLog {
+  id: string;
+  timestamp: string;
+  messageType: 'OTA_HotelInvCountNotifRQ' | 'OTA_HotelRateAmountNotifRQ' | 'OTA_HotelResNotifRQ' | 'OTA_HotelResModifyNotifRQ' | 'OTA_CancelRQ';
+  direction: 'INBOUND' | 'OUTBOUND';
+  status: 'SUCCESS' | 'ERROR';
+  echoToken: string;
+  hotelCode: string;
+  summary: string;
+  xmlPayload: string;
+  responseXml?: string;
+  pmsReservationId?: string;
+  channelReservationId?: string;
 }
 
 export interface HotelContact {

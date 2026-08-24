@@ -25,6 +25,12 @@ interface RoomCatalogProps {
   currency: CurrencyCode;
   nights: number;
   loading: boolean;
+  pmsMeta?: {
+    endpoint?: string;
+    propertyCode?: string;
+    syncedAt?: string;
+    latencyMs?: number;
+  };
 }
 
 export const RoomCatalog: React.FC<RoomCatalogProps> = ({
@@ -33,14 +39,16 @@ export const RoomCatalog: React.FC<RoomCatalogProps> = ({
   onSelectRoomAndPlan,
   currency,
   nights,
-  loading
+  loading,
+  pmsMeta
 }) => {
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedPlanByRoom, setSelectedPlanByRoom] = useState<Record<string, string>>({});
   const [activeImageIndexByRoom, setActiveImageIndexByRoom] = useState<Record<string, number>>({});
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
-  const categories = ['All', 'Deluxe', 'Executive', 'Suite', 'Family'];
+  // Dynamically extract categories directly from WinCloud API returned room types
+  const categories = ['All', ...Array.from(new Set(rooms.map(r => r.category).filter(Boolean)))];
 
   const filteredRooms = rooms.filter(room => {
     if (activeCategory !== 'All' && room.category !== activeCategory) {
@@ -80,15 +88,21 @@ export const RoomCatalog: React.FC<RoomCatalogProps> = ({
       {/* Section Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#5A5A40] mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-[#5A5A40]" />
-            <span>Curated Accommodations</span>
+          <div className="flex items-center gap-2 mb-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#5A5A40]">
+              <Sparkles className="w-3.5 h-3.5 text-[#5A5A40]" />
+              <span>Curated Accommodations</span>
+            </div>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>WinCloud API Live Synced ({rooms.length} Room Types)</span>
+            </span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#2D2D2A]">
             Available Rooms & Suites
           </h2>
           <p className="text-sm text-[#7A7A72] mt-1 max-w-2xl">
-            Live rates and room inventory synchronized directly for {nights} {nights === 1 ? 'night' : 'nights'} ({searchParams.checkIn} to {searchParams.checkOut}).
+            Live rates, room types, and adult/child capacity synchronized in real-time from WinCloud PMS for {nights} {nights === 1 ? 'night' : 'nights'} ({searchParams.checkIn} to {searchParams.checkOut}).
           </p>
         </div>
 
@@ -98,13 +112,13 @@ export const RoomCatalog: React.FC<RoomCatalogProps> = ({
             <button
               key={cat}
               onClick={() => setActiveCategory(cat)}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider transition-all ${
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 activeCategory === cat
                   ? 'bg-[#5A5A40] text-white shadow-sm'
                   : 'bg-white text-[#7A7A72] hover:bg-[#F5F2ED] border border-[#E5E2D9]'
               }`}
             >
-              {cat === 'All' ? 'All Rooms' : `${cat}s`}
+              {cat === 'All' ? `All (${rooms.length})` : `${cat}s`}
             </button>
           ))}
         </div>
@@ -235,7 +249,9 @@ export const RoomCatalog: React.FC<RoomCatalogProps> = ({
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-3 border-y border-[#E5E2D9] my-3 text-xs text-[#2D2D2A] bg-[#F5F2ED]/70 rounded-xl px-3">
                         <div className="flex items-center gap-1.5">
                           <Users className="w-4 h-4 text-[#5A5A40] shrink-0" />
-                          <span>Max: {room.maxAdults} Adults</span>
+                          <span className="font-semibold">
+                            Max: {room.maxAdults} Adults{room.maxChildren ? `, ${room.maxChildren} Child` : ''}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Bed className="w-4 h-4 text-[#5A5A40] shrink-0" />
@@ -250,6 +266,16 @@ export const RoomCatalog: React.FC<RoomCatalogProps> = ({
                           <span className="truncate">{room.view}</span>
                         </div>
                       </div>
+
+                      {/* Guest Count Capacity Check Warning */}
+                      {searchParams.adults > (room.maxAdults * searchParams.rooms) && (
+                        <div className="mb-3 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-center gap-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>
+                            Selected {searchParams.adults} Adults exceeds max capacity of {room.maxAdults * searchParams.rooms} for {searchParams.rooms} room(s). Consider adding another room or selecting a larger suite.
+                          </span>
+                        </div>
+                      )}
 
                       {/* Description & Feature Highlights */}
                       <p className="text-xs text-[#7A7A72] line-clamp-2 mb-3">

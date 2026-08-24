@@ -87,15 +87,64 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   // PMS API Config State
   const [pmsConfig, setPmsConfig] = useState<PmsApiConfig>({
-    apiUrl: 'https://api.hotelnatanya.com/v3/ari/HTL-NATANYA-TN-613007',
-    propertyCode: 'HTL-NATANYA-TN-613007',
-    apiKey: 'DIRECT_PROD_sec_89258_tn_9921',
-    channelCode: 'NATANYA_DIRECT_ARI_V3',
+    apiUrl: 'https://api.wincloudpms.com/v3/ari/Nat1234',
+    propertyCode: 'Nat1234',
+    apiKey: 'wc_live_ari_nat1234_prod_99x82',
+    channelCode: 'WINCLOUD_DIRECT_ARI_V3',
+    requestorId: 'admin',
+    messagePassword: 'admin',
+    idContext: 'WINCLOUD',
     autoSyncIntervalMin: 5,
     syncStatus: 'CONNECTED',
     lastSyncTime: new Date().toISOString(),
-    latencyMs: 22
+    latencyMs: 18
   });
+
+  // Active provision tester tab state
+  const [selectedProvisionTab, setSelectedProvisionTab] = useState<'avail' | 'rates' | 'booking' | 'modify' | 'cancel' | 'logs'>('avail');
+  const [otaLogs, setOtaLogs] = useState<any[]>([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+  const [isSimulatingOta, setIsSimulatingOta] = useState(false);
+  const [simOtaResult, setSimOtaResult] = useState<any>(null);
+
+  const fetchOtaLogs = async () => {
+    try {
+      setIsLoadingLogs(true);
+      const res = await fetch('/api/pms/ota/logs');
+      const data = await res.json();
+      if (data.success) {
+        setOtaLogs(data.logs || []);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  };
+
+  const handleSimulateOtaPush = async (type: 'inventory' | 'rates') => {
+    try {
+      setIsSimulatingOta(true);
+      setSimOtaResult(null);
+      const res = await fetch('/api/pms/ota/simulate-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type })
+      });
+      const data = await res.json();
+      setSimOtaResult(data);
+      await fetchOtaLogs();
+      const roomRes = await fetch('/api/pms/rooms');
+      const roomData = await roomRes.json();
+      if (roomData.success && roomData.rooms) {
+        onUpdateRooms(roomData.rooms);
+      }
+    } catch (e: any) {
+      alert('Simulated push failed: ' + e.message);
+    } finally {
+      setIsSimulatingOta(false);
+    }
+  };
 
   // Tax & Pricing Rules
   const [taxSettings, setTaxSettings] = useState({
@@ -1185,45 +1234,102 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         {/* TAB 4: API URL & PMS SYNC SETTINGS */}
         {activeTab === 'api' && (
           <div className="p-6 sm:p-8 space-y-6">
-            <div>
-              <h3 className="text-lg font-serif font-bold text-[#2D2D2A]">
-                PMS ARI Endpoint & API URL Code Configuration
-              </h3>
-              <p className="text-xs text-[#7A7A72]">
-                Configure real-time Availability, Rates & Inventory (ARI) sync parameters based on the API URL code.
-              </p>
-            </div>
-
-            <div className="max-w-3xl space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[#7A7A72] mb-1">
-                  PMS ARI API Endpoint URL Code *
-                </label>
-                <div className="relative">
-                  <Server className="w-4 h-4 text-[#7A7A72] absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    value={pmsConfig.apiUrl}
-                    onChange={(e) => setPmsConfig({ ...pmsConfig, apiUrl: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2 text-xs font-mono rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white"
-                  />
-                </div>
-                <p className="text-[11px] text-[#7A7A72] mt-1">
-                  Standard format: <code className="text-[#5A5A40]">https://api.hotelnatanya.com/v3/ari/[PROPERTY_CODE]</code>
+                <h3 className="text-lg font-serif font-bold text-[#2D2D2A]">
+                  WinCloud PMS ARI & OpenTravel (OTA XML) Configuration
+                </h3>
+                <p className="text-xs text-[#7A7A72]">
+                  Manage WinCloud API credentials, Hotel Code, and test live XML provisions (Availability, Rates, Bookings, Amendments, Cancellations).
                 </p>
               </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Active Hotel Code: {pmsConfig.propertyCode || 'Nat1234'}
+                </span>
+              </div>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Credentials Card */}
+            <div className="p-6 rounded-2xl bg-white border border-[#E5E2D9] shadow-xs space-y-5">
+              <div className="border-b border-[#E5E2D9] pb-3">
+                <h4 className="text-sm font-bold text-[#2D2D2A]">Core WinCloud PMS API Credentials</h4>
+                <p className="text-xs text-[#7A7A72]">These credentials are transmitted in all OTA 2003/05 XML header envelopes and ARI sync requests.</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-[#7A7A72] mb-1">
-                    Property Identification Code
+                    Requestor ID (User) *
                   </label>
                   <input
                     type="text"
-                    value={pmsConfig.propertyCode}
-                    onChange={(e) => setPmsConfig({ ...pmsConfig, propertyCode: e.target.value })}
-                    className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white"
+                    value={pmsConfig.requestorId || 'admin'}
+                    onChange={(e) => setPmsConfig({ ...pmsConfig, requestorId: e.target.value })}
+                    className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white text-[#2D2D2A]"
+                    placeholder="admin"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-[#7A7A72] mb-1">
+                    Message Password *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-3.5 h-3.5 text-[#7A7A72] absolute left-3 top-2.5" />
+                    <input
+                      type="password"
+                      value={pmsConfig.messagePassword || 'admin'}
+                      onChange={(e) => setPmsConfig({ ...pmsConfig, messagePassword: e.target.value })}
+                      className="w-full pl-9 pr-3 py-2 text-xs font-mono font-bold rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white text-[#2D2D2A]"
+                      placeholder="admin"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-[#7A7A72] mb-1">
+                    ID Context *
+                  </label>
+                  <input
+                    type="text"
+                    value={pmsConfig.idContext || 'WINCLOUD'}
+                    onChange={(e) => setPmsConfig({ ...pmsConfig, idContext: e.target.value })}
+                    className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white text-[#2D2D2A]"
+                    placeholder="WINCLOUD"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-[#7A7A72] mb-1">
+                    Hotel Code *
+                  </label>
+                  <input
+                    type="text"
+                    value={pmsConfig.propertyCode || 'Nat1234'}
+                    onChange={(e) => setPmsConfig({ ...pmsConfig, propertyCode: e.target.value })}
+                    className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white text-[#5A5A40]"
+                    placeholder="Nat1234"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase text-[#7A7A72] mb-1">
+                    PMS ARI API Endpoint URL Code *
+                  </label>
+                  <div className="relative">
+                    <Server className="w-4 h-4 text-[#7A7A72] absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={pmsConfig.apiUrl}
+                      onChange={(e) => setPmsConfig({ ...pmsConfig, apiUrl: e.target.value })}
+                      className="w-full pl-9 pr-3 py-2 text-xs font-mono rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white"
+                      placeholder="https://api.wincloudpms.com/v3/ari/Nat1234"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -1235,6 +1341,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     value={pmsConfig.channelCode}
                     onChange={(e) => setPmsConfig({ ...pmsConfig, channelCode: e.target.value })}
                     className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] focus:bg-white"
+                    placeholder="WINCLOUD_DIRECT_ARI_V3"
                   />
                 </div>
               </div>
@@ -1272,7 +1379,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={handleTestApiEndpoint}
@@ -1280,7 +1387,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2D2D2A] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#1E1E1C] cursor-pointer disabled:opacity-50 shadow-xs"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isTestingApi ? 'animate-spin' : ''}`} />
-                  <span>{isTestingApi ? 'Testing Handshake...' : 'Test API URL Handshake'}</span>
+                  <span>{isTestingApi ? 'Testing Handshake...' : 'Test WinCloud API Handshake'}</span>
                 </button>
 
                 <button
@@ -1290,7 +1397,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5A5A40] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#4A4A33] cursor-pointer shadow-xs"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>Save Endpoint Config</span>
+                  <span>Save WinCloud Configuration</span>
                 </button>
               </div>
 
@@ -1300,7 +1407,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#4A4A45]">
                     <div className="flex items-center gap-2 text-emerald-400 font-bold">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>ARI Handshake Response: 200 OK</span>
+                      <span>WinCloud API Handshake: 200 OK (Hotel: {pmsConfig.propertyCode || 'Nat1234'})</span>
                     </div>
                     <span className="text-[11px] text-[#A5A59E]">
                       Latency: {apiTestResponse.latencyMs} ms
@@ -1309,6 +1416,418 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <pre className="text-[11px] text-emerald-300 overflow-x-auto p-2 bg-[#1E1E1C] rounded border border-[#3A3A35]">
                     {JSON.stringify(apiTestResponse.ariResponse, null, 2)}
                   </pre>
+                </div>
+              )}
+            </div>
+
+            {/* WinCloud API Provisions Inspector & Live Testing Console */}
+            <div className="p-6 rounded-2xl bg-white border border-[#E5E2D9] shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E2D9] pb-4">
+                <div>
+                  <h4 className="text-base font-serif font-bold text-[#2D2D2A]">WinCloud API Provisions & OpenTravel XML Console</h4>
+                  <p className="text-xs text-[#7A7A72]">Inspect and test live XML requests and responses for all 5 core WinCloud interface provisions.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSimulateOtaPush('inventory')}
+                    disabled={isSimulatingOta}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isSimulatingOta ? 'animate-spin' : ''}`} />
+                    Push Live Inventory
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSimulateOtaPush('rates')}
+                    disabled={isSimulatingOta}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isSimulatingOta ? 'animate-spin' : ''}`} />
+                    Push Live Rates
+                  </button>
+                </div>
+              </div>
+
+              {/* Sub-Tabs for Provisions */}
+              <div className="flex flex-wrap gap-2 border-b border-[#E5E2D9] pb-2">
+                {[
+                  { id: 'avail', label: '1. Room Availability', badge: 'OTA_HotelInvCountNotifRQ' },
+                  { id: 'rates', label: '2. Room Rates', badge: 'OTA_HotelRateAmountNotifRQ' },
+                  { id: 'booking', label: '3. Room Booking', badge: 'OTA_HotelResNotifRQ' },
+                  { id: 'modify', label: '4. Booking Amendment', badge: 'OTA_HotelResModifyNotifRQ' },
+                  { id: 'cancel', label: '5. Booking Cancellation', badge: 'OTA_CancelRQ' },
+                  { id: 'logs', label: 'Live XML Logs Stream', badge: `${otaLogs.length || 'Active'}` }
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedProvisionTab(tab.id as any);
+                      if (tab.id === 'logs') fetchOtaLogs();
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
+                      selectedProvisionTab === tab.id
+                        ? 'bg-[#2D2D2A] text-white shadow-xs'
+                        : 'bg-[#FAF9F6] text-[#7A7A72] hover:text-[#2D2D2A] hover:bg-[#F2EFE9]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
+                      selectedProvisionTab === tab.id ? 'bg-white/20 text-white' : 'bg-black/5 text-[#7A7A72]'
+                    }`}>
+                      {tab.badge}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Provision 1: Room Availability */}
+              {selectedProvisionTab === 'avail' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-[#2D2D2A]">Provision 1: Real-Time Room Inventory Update</h5>
+                      <p className="text-xs text-[#7A7A72]">Transmits available inventory count for Hotel Code: <span className="font-mono font-bold text-[#5A5A40]">{pmsConfig.propertyCode || 'Nat1234'}</span> across all room types.</p>
+                    </div>
+                    <span className="text-xs font-mono px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
+                      Endpoint: /api/pms/ota/inventory
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E2D9] grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                    {rooms.map(r => (
+                      <div key={r.id} className="p-3 bg-white rounded-lg border border-[#E5E2D9]">
+                        <div className="text-[10px] font-mono text-[#7A7A72]">{r.code}</div>
+                        <div className="font-bold text-[#2D2D2A] truncate">{r.name}</div>
+                        <div className="mt-1 flex items-center justify-between">
+                          <span className="text-[11px] text-[#7A7A72]">Available:</span>
+                          <span className="font-bold text-emerald-600 font-mono text-sm">{r.availableCount} units</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#1E1E1C] text-emerald-300 font-mono text-xs overflow-x-auto border border-[#3A3A35]">
+                    <div className="text-[10px] text-[#A5A59E] mb-2 pb-2 border-b border-[#3A3A35] flex items-center justify-between">
+                      <span>XML Sample Payload (Requestor: {pmsConfig.requestorId || 'admin'} / Context: {pmsConfig.idContext || 'WINCLOUD'} / Hotel: {pmsConfig.propertyCode || 'Nat1234'})</span>
+                      <span className="text-emerald-400">OTA_HotelInvCountNotifRQ</span>
+                    </div>
+                    <pre>{`<?xml version="1.0" encoding="UTF-8"?>
+<OTA_HotelInvCountNotifRQ xmlns="http://www.opentravel.org/OTA/2003/05"
+EchoToken="INV-LIVE-${Date.now()}" TimeStamp="${new Date().toISOString()}" Target="Production" Version="1.000">
+  <POS>
+    <Source>
+      <RequestorID ID="${pmsConfig.requestorId || 'admin'}" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" MessagePassword="${pmsConfig.messagePassword || 'admin'}"/>
+    </Source>
+  </POS>
+  <Inventories HotelCode="${pmsConfig.propertyCode || 'Nat1234'}" HotelName="Hotel Natanya">
+${rooms.map(r => `    <Inventory>
+      <StatusApplicationControl InvTypeCode="${r.code}" Start="${new Date().toISOString().split('T')[0]}" End="${new Date(Date.now() + 86400000*30).toISOString().split('T')[0]}"/>
+      <InvCounts>
+        <InvCount Count="${r.availableCount}"/>
+      </InvCounts>
+    </Inventory>`).join('\n')}
+  </Inventories>
+</OTA_HotelInvCountNotifRQ>`}</pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Provision 2: Room Rates */}
+              {selectedProvisionTab === 'rates' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-[#2D2D2A]">Provision 2: Dynamic Room Rates & Occupancy Pricing</h5>
+                      <p className="text-xs text-[#7A7A72]">Pushes occupancy-specific base rates, extra guest surcharges, and meal plan codes (EP, CP, MAP) to WinCloud PMS.</p>
+                    </div>
+                    <span className="text-xs font-mono px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-md">
+                      Endpoint: /api/pms/ota/rates
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E2D9] space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      {rooms.slice(0, 3).map(r => (
+                        <div key={r.id} className="p-3 bg-white rounded-lg border border-[#E5E2D9]">
+                          <div className="text-[10px] font-mono text-[#7A7A72]">{r.code} • {r.category}</div>
+                          <div className="font-bold text-[#2D2D2A]">{r.name}</div>
+                          <div className="mt-2 text-xs space-y-1">
+                            <div className="flex justify-between text-[#7A7A72]">
+                              <span>Base (1-2 Guests):</span>
+                              <span className="font-bold text-[#2D2D2A]">₹{r.basePrice.toLocaleString('en-IN')}</span>
+                            </div>
+                            <div className="flex justify-between text-[#7A7A72]">
+                              <span>Direct Member Rate:</span>
+                              <span className="font-bold text-emerald-600">₹{(r.discountedPrice || r.basePrice).toLocaleString('en-IN')}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#1E1E1C] text-emerald-300 font-mono text-xs overflow-x-auto border border-[#3A3A35]">
+                    <div className="text-[10px] text-[#A5A59E] mb-2 pb-2 border-b border-[#3A3A35] flex items-center justify-between">
+                      <span>XML Sample Payload (Requestor: {pmsConfig.requestorId || 'admin'} / Context: {pmsConfig.idContext || 'WINCLOUD'} / Hotel: {pmsConfig.propertyCode || 'Nat1234'})</span>
+                      <span className="text-amber-400">OTA_HotelRateAmountNotifRQ</span>
+                    </div>
+                    <pre>{`<?xml version="1.0" encoding="UTF-8"?>
+<OTA_HotelRateAmountNotifRQ xmlns="http://www.opentravel.org/OTA/2003/05"
+EchoToken="RAT-LIVE-${Date.now()}" TimeStamp="${new Date().toISOString()}" Target="Production" Version="1.000">
+  <POS>
+    <Source>
+      <RequestorID ID="${pmsConfig.requestorId || 'admin'}" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" MessagePassword="${pmsConfig.messagePassword || 'admin'}"/>
+    </Source>
+  </POS>
+  <RateAmountMessages HotelCode="${pmsConfig.propertyCode || 'Nat1234'}" HotelName="Hotel Natanya">
+    <RateAmountMessage>
+      <StatusApplicationControl InvTypeCode="PRM-DBL" RatePlanCode="CP" Start="${new Date().toISOString().split('T')[0]}" End="${new Date(Date.now() + 86400000*30).toISOString().split('T')[0]}"/>
+      <Rates>
+        <Rate Mon="true" Tue="true" Weds="true" Thur="true" Fri="true" Sat="true" Sun="true" CurrencyCode="INR">
+          <BaseByGuestAmts>
+            <BaseByGuestAmt AmountBeforeTax="5040" NumberOfGuests="1"/>
+            <BaseByGuestAmt AmountBeforeTax="5800" NumberOfGuests="2"/>
+          </BaseByGuestAmts>
+          <AdditionalGuestAmounts>
+            <AdditionalGuestAmount AgeQualifyingCode="10" Amount="900"/>
+            <AdditionalGuestAmount AgeQualifyingCode="8" Amount="450"/>
+          </AdditionalGuestAmounts>
+        </Rate>
+      </Rates>
+    </RateAmountMessage>
+  </RateAmountMessages>
+</OTA_HotelRateAmountNotifRQ>`}</pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Provision 3: Room Booking */}
+              {selectedProvisionTab === 'booking' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-[#2D2D2A]">Provision 3: New Room Booking Notification</h5>
+                      <p className="text-xs text-[#7A7A72]">Dispatches full guest itinerary, daily rate breakdown, payment guarantees, and room stay units to WinCloud.</p>
+                    </div>
+                    <span className="text-xs font-mono px-2 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-md">
+                      Endpoint: /api/pms/ota/reservation
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#1E1E1C] text-emerald-300 font-mono text-xs overflow-x-auto border border-[#3A3A35]">
+                    <div className="text-[10px] text-[#A5A59E] mb-2 pb-2 border-b border-[#3A3A35] flex items-center justify-between">
+                      <span>Outbound XML Payload (Requestor: {pmsConfig.requestorId || 'admin'} / Context: {pmsConfig.idContext || 'WINCLOUD'} / Hotel: {pmsConfig.propertyCode || 'Nat1234'})</span>
+                      <span className="text-blue-400">OTA_HotelResNotifRQ</span>
+                    </div>
+                    <pre>{`<?xml version="1.0" encoding="UTF-8"?>
+<OTA_HotelResNotifRQ xmlns="http://www.opentravel.org/OTA/2003/05"
+EchoToken="RES-NAT-${Date.now()}" TimeStamp="${new Date().toISOString()}" Version="1.000" ResStatus="Commit">
+  <POS>
+    <Source>
+      <RequestorID ID="${pmsConfig.requestorId || 'admin'}" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" MessagePassword="${pmsConfig.messagePassword || 'admin'}" Type="14" />
+      <BookingChannel Type="7">
+        <CompanyName>Hotel Natanya Direct Booking Engine</CompanyName>
+      </BookingChannel>
+    </Source>
+  </POS>
+  <HotelReservations>
+    <HotelReservation CreateDateTime="${new Date().toISOString()}">
+      <UniqueID ID="NAT-2026-8921" Type="14" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" />
+      <RoomStays>
+        <RoomStay MarketCode="DIRECT" SourceOfBusiness="WEB_ARI" IndexNumber="1">
+          <BasicPropertyInfo HotelCode="${pmsConfig.propertyCode || 'Nat1234'}" HotelName="Hotel Natanya" />
+          <RatePlans>
+            <RatePlan RatePlanCode="CP" RatePlanName="Bed &amp; Breakfast (CP)"/>
+          </RatePlans>
+          <RoomTypes>
+            <RoomType NumberOfUnits="1" RoomTypeCode="PRM-STE-DBL">
+              <RoomDescription Name="Premium Suite Double"/>
+            </RoomType>
+          </RoomTypes>
+          <GuestCounts>
+            <GuestCount AgeQualifyingCode="10" Count="2"/>
+          </GuestCounts>
+          <TimeSpan Start="2026-08-24" End="2026-08-26" />
+          <Total AmountBeforeTax="7200" AmountAfterTax="8064" CurrencyCode="INR"/>
+        </RoomStay>
+      </RoomStays>
+      <ResGuests>
+        <ResGuest ResGuestRPH="0">
+          <Profiles>
+            <ProfileInfo>
+              <UniqueID ID="GST-NAT-8921" Type="1" ID_Context="Guest Profile ID" />
+              <Profile ProfileType="1">
+                <Customer>
+                  <PersonName>
+                    <GivenName>Ramesh</GivenName>
+                    <Surname>Krishnan</Surname>
+                  </PersonName>
+                  <Telephone PhoneNumber="+91 98401 23456" PhoneTechType="5"/>
+                  <Email>ramesh.krishnan@example.com</Email>
+                </Customer>
+              </Profile>
+            </ProfileInfo>
+          </Profiles>
+        </ResGuest>
+      </ResGuests>
+    </HotelReservation>
+  </HotelReservations>
+</OTA_HotelResNotifRQ>`}</pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Provision 4: Booking Amendment */}
+              {selectedProvisionTab === 'modify' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-[#2D2D2A]">Provision 4: Booking Amendment / Modify Notification</h5>
+                      <p className="text-xs text-[#7A7A72]">Transmits date adjustments, guest headcount modifications, or meal plan upgrades directly into WinCloud PMS.</p>
+                    </div>
+                    <span className="text-xs font-mono px-2 py-1 bg-purple-50 text-purple-800 border border-purple-200 rounded-md">
+                      Endpoint: /api/pms/ota/modify
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#1E1E1C] text-emerald-300 font-mono text-xs overflow-x-auto border border-[#3A3A35]">
+                    <div className="text-[10px] text-[#A5A59E] mb-2 pb-2 border-b border-[#3A3A35] flex items-center justify-between">
+                      <span>Outbound XML Payload (Requestor: {pmsConfig.requestorId || 'admin'} / Context: {pmsConfig.idContext || 'WINCLOUD'} / Hotel: {pmsConfig.propertyCode || 'Nat1234'})</span>
+                      <span className="text-purple-400">OTA_HotelResModifyNotifRQ</span>
+                    </div>
+                    <pre>{`<?xml version="1.0" encoding="UTF-8"?>
+<OTA_HotelResModifyNotifRQ xmlns="http://www.opentravel.org/OTA/2003/05"
+EchoToken="MOD-NAT-${Date.now()}" TimeStamp="${new Date().toISOString()}" Version="1.000" ResStatus="Modify">
+  <POS>
+    <Source>
+      <RequestorID ID="${pmsConfig.requestorId || 'admin'}" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" MessagePassword="${pmsConfig.messagePassword || 'admin'}" Type="14" />
+      <BookingChannel Type="7">
+        <CompanyName>Hotel Natanya Direct Engine</CompanyName>
+      </BookingChannel>
+    </Source>
+  </POS>
+  <HotelResModifies>
+    <HotelResModify CreateDateTime="${new Date().toISOString()}">
+      <UniqueID ID="NAT-2026-8921" Type="14" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" />
+      <RoomStays>
+        <RoomStay MarketCode="DIRECT" SourceOfBusiness="WEB_AMEND" IndexNumber="1">
+          <BasicPropertyInfo HotelCode="${pmsConfig.propertyCode || 'Nat1234'}" HotelName="Hotel Natanya" />
+          <RatePlans>
+            <RatePlan RatePlanCode="MAP" RatePlanName="Half Board (Breakfast &amp; Dinner)"/>
+          </RatePlans>
+          <RoomTypes>
+            <RoomType NumberOfUnits="1" RoomTypeCode="RRC-STE">
+              <RoomDescription Name="Raja Raja Cholan Suite with Royal Salon"/>
+            </RoomType>
+          </RoomTypes>
+        </RoomStay>
+      </RoomStays>
+    </HotelResModify>
+  </HotelResModifies>
+</OTA_HotelResModifyNotifRQ>`}</pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Provision 5: Booking Cancellation */}
+              {selectedProvisionTab === 'cancel' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-[#2D2D2A]">Provision 5: Reservation Cancellation Protocol</h5>
+                      <p className="text-xs text-[#7A7A72]">Executes instant booking cancellation in WinCloud PMS and releases inventory back into the active pool.</p>
+                    </div>
+                    <span className="text-xs font-mono px-2 py-1 bg-red-50 text-red-800 border border-red-200 rounded-md">
+                      Endpoint: /api/pms/ota/cancel
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#1E1E1C] text-emerald-300 font-mono text-xs overflow-x-auto border border-[#3A3A35]">
+                    <div className="text-[10px] text-[#A5A59E] mb-2 pb-2 border-b border-[#3A3A35] flex items-center justify-between">
+                      <span>Outbound XML Payload (Requestor: {pmsConfig.requestorId || 'admin'} / Context: {pmsConfig.idContext || 'WINCLOUD'} / Hotel: {pmsConfig.propertyCode || 'Nat1234'})</span>
+                      <span className="text-red-400">OTA_CancelRQ</span>
+                    </div>
+                    <pre>{`<?xml version="1.0" encoding="UTF-8"?>
+<OTA_CancelRQ xmlns="http://www.opentravel.org/OTA/2003/05"
+EchoToken="CAN-NAT-${Date.now()}" TimeStamp="${new Date().toISOString()}" Version="1.000" CancelType="Cancel">
+  <POS>
+    <Source>
+      <RequestorID ID="${pmsConfig.requestorId || 'admin'}" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" MessagePassword="${pmsConfig.messagePassword || 'admin'}" Type="14" />
+      <BookingChannel Type="7">
+        <CompanyName>Hotel Natanya Direct Booking Engine</CompanyName>
+      </BookingChannel>
+    </Source>
+  </POS>
+  <UniqueID ID="NAT-2026-8921" Type="14" ID_Context="${pmsConfig.idContext || 'WINCLOUD'}" />
+  <Verification>
+    <PersonName>
+      <GivenName>Ramesh</GivenName>
+      <Surname>Krishnan</Surname>
+    </PersonName>
+    <ReservationTimeSpan Start="2026-08-24" End="2026-08-26"/>
+    <TPA_Extensions>
+      <BasicPropertyInfo HotelCode="${pmsConfig.propertyCode || 'Nat1234'}" HotelName="Hotel Natanya" />
+    </TPA_Extensions>
+  </Verification>
+</OTA_CancelRQ>`}</pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Sub-Tab 6: Live XML Logs Stream */}
+              {selectedProvisionTab === 'logs' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-[#2D2D2A]">Real-Time WinCloud OTA XML Transaction Audit Stream</h5>
+                      <p className="text-xs text-[#7A7A72]">Live trace of all OpenTravel Alliance XML webhooks and outbound booking events.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={fetchOtaLogs}
+                      disabled={isLoadingLogs}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-[#FAF9F6] border border-[#E5E2D9] hover:bg-white cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isLoadingLogs ? 'animate-spin' : ''}`} />
+                      Refresh Logs
+                    </button>
+                  </div>
+
+                  {otaLogs.length === 0 ? (
+                    <div className="p-8 text-center bg-[#FAF9F6] rounded-xl border border-[#E5E2D9] text-xs text-[#7A7A72]">
+                      No transaction logs recorded yet. Trigger a live push or book a room to generate XML trace events.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {otaLogs.map((log: any) => (
+                        <div key={log.id} className="p-4 rounded-xl bg-white border border-[#E5E2D9] text-xs space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                log.direction === 'INBOUND' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-purple-50 text-purple-700 border border-purple-200'
+                              }`}>
+                                {log.direction}
+                              </span>
+                              <span className="font-mono font-bold text-[#2D2D2A]">{log.messageType}</span>
+                              <span className="text-[11px] text-[#7A7A72]">Hotel: {log.hotelCode || 'Nat1234'}</span>
+                            </div>
+                            <span className="text-[11px] text-[#A5A59E] font-mono">{new Date(log.timestamp).toLocaleTimeString()}</span>
+                          </div>
+                          <p className="text-[#4A4A45]">{log.summary}</p>
+                          <details className="mt-2">
+                            <summary className="text-[11px] font-mono text-[#5A5A40] cursor-pointer hover:underline">
+                              Inspect Full XML Payload ({log.echoToken})
+                            </summary>
+                            <pre className="mt-2 p-3 rounded-lg bg-[#1E1E1C] text-emerald-300 font-mono text-[11px] overflow-x-auto">
+                              {log.xmlPayload}
+                            </pre>
+                          </details>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -38,8 +38,8 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
   const [calendarData, setCalendarData] = useState<CalendarRateDay[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [lastSyncTime, setLastSyncTime] = useState<string>(new Date().toLocaleTimeString());
-  const [pmsEndpoint, setPmsEndpoint] = useState<string>('https://api.hotelnatanya.com/v3/ari/HTL-NATANYA-TN-613007');
-  const [propertyCode, setPropertyCode] = useState<string>('HTL-NATANYA-TN-613007');
+  const [pmsEndpoint, setPmsEndpoint] = useState<string>('https://api.wincloudpms.com/v3/ari/Nat1234');
+  const [propertyCode, setPropertyCode] = useState<string>('Nat1234');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [showApiInspector, setShowApiInspector] = useState<boolean>(false);
   
@@ -222,36 +222,90 @@ export const RealTimeAvailabilityCalendar: React.FC<RealTimeAvailabilityCalendar
           )}
         </div>
 
-        {/* Room Category Tabs Filter */}
-        <div className="p-4 sm:p-6 bg-white border-b border-[#E5E2D9]">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#7A7A72]">
-              Filter by Room Category:
-            </span>
-            <span className="text-xs text-[#5A5A40] font-medium hidden sm:inline">
-              Click any dates in the calendar to lock in the lowest direct tariff
-            </span>
+        {/* Room Type Dropdown & Capacity Filter Bar */}
+        <div className="p-4 sm:p-6 bg-[#FAF9F6] border-b border-[#E5E2D9]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            
+            {/* Dedicated Room Type Dropdown */}
+            <div className="flex-1 max-w-2xl">
+              <label htmlFor="calendar-room-select" className="block text-xs font-bold uppercase tracking-wider text-[#5A5A40] mb-1.5 flex items-center justify-between">
+                <span>Select Room Type for Live Pricing:</span>
+                <span className="text-[11px] font-normal text-[#7A7A72] lowercase">Rates change dynamically per room type</span>
+              </label>
+              <div className="relative">
+                <select
+                  id="calendar-room-select"
+                  value={selectedRoomId}
+                  onChange={(e) => setSelectedRoomId(e.target.value)}
+                  className="w-full bg-white border-2 border-[#D4A373]/70 hover:border-[#5A5A40] focus:border-[#5A5A40] focus:ring-2 focus:ring-[#5A5A40]/20 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-[#2D2D2A] cursor-pointer shadow-xs transition-colors"
+                >
+                  <option value="all">
+                    ⭐ All Room Categories (Display Lowest Available Tariffs from ₹2,790/night)
+                  </option>
+                  {rooms.map(room => (
+                    <option key={room.id} value={room.id}>
+                      {room.name} — Capacity: Max {room.maxAdults} Adults{room.maxChildren ? `, ${room.maxChildren} Child` : ''} ({room.bedType}) • Base: {formatCurrency(room.discountedPrice || room.basePrice, currency)}/night
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Selected Room Capacity & Rate Highlight Badge */}
+            {selectedRoomId !== 'all' && (() => {
+              const r = rooms.find(item => item.id === selectedRoomId);
+              if (!r) return null;
+              return (
+                <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-[#E5E2D9] text-xs shadow-2xs">
+                  <div>
+                    <div className="flex items-center gap-2 font-bold text-[#2D2D2A]">
+                      <span>{r.name}</span>
+                      <span className="px-2 py-0.5 rounded bg-[#F5F2ED] text-[#5A5A40] text-[10px] uppercase font-bold border border-[#E5E2D9]">
+                        {r.category}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 text-[11px] text-[#7A7A72] mt-0.5">
+                      <span>Capacity: <strong className="text-[#2D2D2A]">{r.maxAdults} Adults{r.maxChildren ? `, ${r.maxChildren} Child` : ''}</strong></span>
+                      <span>•</span>
+                      <span>{r.bedType}</span>
+                      <span>•</span>
+                      <span>{r.roomSize}</span>
+                    </div>
+                  </div>
+                  <div className="border-l border-[#E5E2D9] pl-3 text-right">
+                    <span className="text-[10px] text-[#7A7A72] uppercase block">Base Tariff</span>
+                    <span className="text-sm font-bold text-[#5A5A40]">
+                      {formatCurrency(r.discountedPrice || r.basePrice, currency)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {/* Quick Category Tab Chips */}
+          <div className="flex items-center gap-2 overflow-x-auto pt-3 mt-3 border-t border-[#E5E2D9] no-scrollbar">
+            <span className="text-[11px] font-bold text-[#7A7A72] shrink-0 uppercase tracking-wider">
+              Quick Filter:
+            </span>
             <button
               onClick={() => setSelectedRoomId('all')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 selectedRoomId === 'all'
                   ? 'bg-[#5A5A40] text-white shadow-xs'
-                  : 'bg-[#FAF9F6] text-[#7A7A72] hover:bg-[#F5F2ED] border border-[#E5E2D9]'
+                  : 'bg-white text-[#7A7A72] hover:bg-[#F5F2ED] border border-[#E5E2D9]'
               }`}
             >
-              All Rooms & Suites (Lowest Starting Rate)
+              All Types
             </button>
             {rooms.map(room => (
               <button
                 key={room.id}
                 onClick={() => setSelectedRoomId(room.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   selectedRoomId === room.id
                     ? 'bg-[#5A5A40] text-white shadow-xs'
-                    : 'bg-[#FAF9F6] text-[#7A7A72] hover:bg-[#F5F2ED] border border-[#E5E2D9]'
+                    : 'bg-white text-[#7A7A72] hover:bg-[#F5F2ED] border border-[#E5E2D9]'
                 }`}
               >
                 {room.name}
